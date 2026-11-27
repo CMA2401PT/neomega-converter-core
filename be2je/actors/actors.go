@@ -5,13 +5,12 @@
 package actors
 
 import (
-	"neomega-converter-core/conversiondata"
-	"neomega-converter-core/mapping/entities"
 	"strings"
 
 	"neomega-converter-core/be2je/internal/textcomponent"
 	"neomega-converter-core/be2je/items"
-
+	"neomega-converter-core/conversiondata"
+	"neomega-converter-core/mapping/entities"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -29,12 +28,12 @@ func ConvertWithReport(entityTable *entities.Table, resources *conversiondata.Be
 	if short == "" {
 		return nil, false
 	}
-	if entityTable.SkipEntity(short) {
+	if entityTable.ShouldSkipActor(short) {
 		return nil, true
 	}
-	javaID, ok := entityTable.JavaEntityID(short)
+	javaID, ok := entityTable.Names.JavaAlias(short)
 	if !ok {
-		if !entityTable.KnownEntity(short) {
+		if !entityTable.Names.HasBedrockID(short) {
 			return nil, false
 		}
 		javaID = short
@@ -118,10 +117,12 @@ func ConvertWithReport(entityTable *entities.Table, resources *conversiondata.Be
 	return entity, true
 }
 
-func boatID(woods []string, source nbt.Compound, chest bool) string {
+func boatID(woods entities.BoatWoods, source nbt.Compound, chest bool) string {
 	wood := "oak"
-	if variant, ok := number(source["Variant"]); ok && variant >= 0 && int(variant) < len(woods) {
-		wood = woods[variant]
+	if variant, ok := number(source["Variant"]); ok {
+		if name, found := woods.Wood(variant); found {
+			wood = name
+		}
 	}
 	kind := "_boat"
 	if wood == "bamboo" {

@@ -2,16 +2,15 @@ package export
 
 import (
 	"encoding/json"
-	"neomega-converter-core/conversiondata"
-	"neomega-converter-core/mapping/biomes"
 	"reflect"
 
 	cellerbedrock "celler/bedrock"
 	"neomega-blocks/ir"
 	"neomega-converter-core/be2je"
+	"neomega-converter-core/conversiondata"
+	"neomega-converter-core/internal/gamerules"
 	"neomega-converter-core/javaout"
-	"neomega-converter-core/mapping"
-
+	"neomega-converter-core/mapping/biomes"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -125,20 +124,20 @@ func realOf(value any) (float64, bool) {
 
 func convertGameRules(source nbt.Compound) nbt.Compound {
 	rules := nbt.Compound{}
-	for _, rule := range mapping.GameRules {
-		value, exists := source[rule.Bedrock]
+	for javaName, bedrockName := range gamerules.Names {
+		value, exists := source[bedrockName]
 		if !exists {
 			continue
 		}
 		switch value := value.(type) {
 		case int8:
 			if value != 0 {
-				rules[rule.Java] = "true"
+				rules[javaName] = "true"
 			} else {
-				rules[rule.Java] = "false"
+				rules[javaName] = "false"
 			}
 		case int32:
-			rules[rule.Java] = value
+			rules[javaName] = value
 		}
 	}
 	return rules
@@ -176,7 +175,7 @@ func flatGenerator(blocks *conversiondata.BedrockToJavaBlocks, biomes *biomes.Ta
 		layers = append(layers, javaout.FlatLayer{Block: name, Height: layer.Count})
 	}
 	biome := "minecraft:plains"
-	if java, ok := biomes.Biome(flat.BiomeID); ok {
+	if java, ok := biomes.JavaName(flat.BiomeID); ok {
 		biome = java
 	}
 	return javaout.FlatGenerator(biome, layers), true

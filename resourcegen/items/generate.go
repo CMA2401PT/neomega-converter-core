@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"neomega-blocks/blockconv"
-	"neomega-converter-core/mapping"
+	"neomega-converter-core/internal/mcid"
 	lookup "neomega-converter-core/mapping/items"
 )
 
@@ -42,11 +42,11 @@ func Build(source, supplements []byte, schema blockconv.Schema) (lookup.Data, er
 	forward := make(map[itemKey]string)
 	for _, java := range slices.Sorted(maps.Keys(raw)) {
 		item := raw[java]
-		name := mapping.Namespaced(item.BedrockIdentifier)
+		name := mcid.Namespaced(item.BedrockIdentifier)
 		if name == "" {
 			return data, fmt.Errorf("物品 %q 缺少 bedrock_identifier", java)
 		}
-		data.Reverse = append(data.Reverse, lookup.ReverseEntry{Java: java, Bedrock: name, Data: item.BedrockData})
+		data.JavaToBedrock = append(data.JavaToBedrock, lookup.JavaToBedrockEntry{Java: java, Bedrock: name, Data: item.BedrockData})
 		key := itemKey{name: name, data: item.BedrockData}
 		// 按 Java 名排序后，首个候选是稳定的默认选择。同名候选出现时覆盖它。
 		if _, exists := forward[key]; !exists || name == java {
@@ -57,20 +57,20 @@ func Build(source, supplements []byte, schema blockconv.Schema) (lookup.Data, er
 		}
 	}
 	for key, java := range forward {
-		data.Forward = append(data.Forward, lookup.Entry{Bedrock: key.name, Data: key.data, Java: java})
+		data.BedrockToJava = append(data.BedrockToJava, lookup.BedrockToJavaEntry{Bedrock: key.name, Data: key.data, Java: java})
 	}
-	sort.Slice(data.Forward, func(i, j int) bool {
-		a, b := data.Forward[i], data.Forward[j]
+	sort.Slice(data.BedrockToJava, func(i, j int) bool {
+		a, b := data.BedrockToJava[i], data.BedrockToJava[j]
 		if a.Bedrock == b.Bedrock {
 			return a.Data < b.Data
 		}
 		return a.Bedrock < b.Bedrock
 	})
-	return data, checkBlockItems(schema, data.Forward, raw)
+	return data, checkBlockItems(schema, data.BedrockToJava, raw)
 }
 
 // 种子等物品名与放置的方块不同。超过 2% 的块物品无法对应时，供校验的属性域很可能选错了版本。
-func checkBlockItems(schema blockconv.Schema, entries []lookup.Entry, raw map[string]rawItem) error {
+func checkBlockItems(schema blockconv.Schema, entries []lookup.BedrockToJavaEntry, raw map[string]rawItem) error {
 	var blockItems, mismatches int
 	for _, entry := range entries {
 		if raw[entry.Java].FirstBlockRuntimeID == nil {

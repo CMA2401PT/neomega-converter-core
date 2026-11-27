@@ -2,6 +2,7 @@ package conversiondata
 
 import (
 	"io/fs"
+
 	"neomega-blocks/blockconv"
 )
 
@@ -66,7 +67,7 @@ func (l *Loader) BedrockToJavaBlockEntities() (*BedrockToJavaBlockEntities, erro
 		if err != nil {
 			return nil, err
 		}
-		patterns, err := l.Patterns()
+		patterns, err := l.BannerPatterns()
 		if err != nil {
 			return nil, err
 		}
@@ -75,9 +76,9 @@ func (l *Loader) BedrockToJavaBlockEntities() (*BedrockToJavaBlockEntities, erro
 			return nil, err
 		}
 		return &BedrockToJavaBlockEntities{
-			Items:    items,
-			Patterns: patterns,
-			Schema:   schema,
+			Items:          items,
+			BannerPatterns: patterns,
+			Schema:         schema,
 		}, nil
 	})
 }
@@ -89,7 +90,7 @@ func (l *Loader) JavaToBedrockBlockEntities() (*JavaToBedrockBlockEntities, erro
 		if err != nil {
 			return nil, err
 		}
-		patterns, err := l.Patterns()
+		patterns, err := l.BannerPatterns()
 		if err != nil {
 			return nil, err
 		}
@@ -98,9 +99,9 @@ func (l *Loader) JavaToBedrockBlockEntities() (*JavaToBedrockBlockEntities, erro
 			return nil, err
 		}
 		return &JavaToBedrockBlockEntities{
-			Items:    items,
-			Patterns: patterns,
-			Entities: entities,
+			Items:          items,
+			BannerPatterns: patterns,
+			Entities:       entities,
 		}, nil
 	})
 }

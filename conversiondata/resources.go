@@ -4,10 +4,10 @@ package conversiondata
 import (
 	"neomega-blocks/blockconv"
 	"neomega-blocks/ir"
+	"neomega-converter-core/mapping/bannerpatterns"
 	"neomega-converter-core/mapping/biomes"
 	"neomega-converter-core/mapping/entities"
 	"neomega-converter-core/mapping/items"
-	"neomega-converter-core/mapping/patterns"
 )
 
 // BedrockToJavaBlocks 先升级旧 Bedrock 状态，再从对齐的状态转到 Java。
@@ -32,16 +32,16 @@ type JavaToBedrockItems struct {
 
 // BedrockToJavaBlockEntities 为规则分派提供各规则会用到的资源。
 type BedrockToJavaBlockEntities struct {
-	Items    *BedrockToJavaItems
-	Patterns *patterns.Table
-	Schema   blockconv.Schema
+	Items          *BedrockToJavaItems
+	BannerPatterns *bannerpatterns.Table
+	Schema         blockconv.Schema
 }
 
 // JavaToBedrockBlockEntities 的实体名称表用于刷怪笼。
 type JavaToBedrockBlockEntities struct {
-	Items    *JavaToBedrockItems
-	Patterns *patterns.Table
-	Entities *entities.Table
+	Items          *JavaToBedrockItems
+	BannerPatterns *bannerpatterns.Table
+	Entities       *entities.Table
 }
 
 // BedrockToJavaChunk 供完整区块翻译使用，包含群系和普通实体。

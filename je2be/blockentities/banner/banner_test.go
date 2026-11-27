@@ -1,15 +1,15 @@
 package banner
 
 import (
-	"neomega-converter-core/mapping/patterns"
 	"testing"
 
 	"neomega-converter-core/je2be/blockentities"
+	"neomega-converter-core/mapping/bannerpatterns"
 	nbt "neomega-nbt/presets/v1"
 )
 
 func TestConvert(t *testing.T) {
-	table := patterns.New(patterns.Data{Reverse: []patterns.ReverseEntry{
+	table := bannerpatterns.New(bannerpatterns.Data{JavaToBedrock: []bannerpatterns.JavaToBedrockEntry{
 		{Java: "minecraft:border", Code: "bo"},
 		{Java: "minecraft:globe", Code: "glb"},
 	}})

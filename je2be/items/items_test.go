@@ -1,9 +1,9 @@
 package items
 
 import (
-	"neomega-converter-core/internal/testresources"
 	"testing"
 
+	"neomega-converter-core/internal/testresources"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -77,11 +77,11 @@ func TestConvertItemFailures(t *testing.T) {
 }
 
 func TestPotionIndexMatches(t *testing.T) {
-	index, ok := testresources.Items().PotionIndex("minecraft:healing")
+	index, ok := testresources.Items().Potions.BedrockID("minecraft:healing")
 	if !ok || index != 21 {
 		t.Fatalf("PotionIndex(healing) = %d, %v", index, ok)
 	}
-	if name, found := testresources.Items().PotionName(index); !found || name != "healing" {
+	if name, found := testresources.Items().Potions.JavaName(index); !found || name != "healing" {
 		t.Fatalf("potion table: %v", name)
 	}
 }

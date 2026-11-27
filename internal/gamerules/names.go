@@ -1,13 +1,16 @@
-package mapping
+// Package gamerules 列出两个 level.dat 导出器支持转换的游戏规则。
+package gamerules
 
-// GameRule 是一对两版同名的游戏规则。
-type GameRule struct {
-	Java    string
-	Bedrock string
+// Names 依次给出同一规则在 Java 和 Bedrock 存档中使用的字段名。
+func Names(yield func(java, bedrock string) bool) {
+	for _, rule := range supported {
+		if !yield(rule.java, rule.bedrock) {
+			return
+		}
+	}
 }
 
-// GameRules 只列两版都存在的规则。
-var GameRules = []GameRule{
+var supported = [...]struct{ java, bedrock string }{
 	{"doDaylightCycle", "dodaylightcycle"},
 	{"doWeatherCycle", "doweathercycle"},
 	{"doFireTick", "dofiretick"},

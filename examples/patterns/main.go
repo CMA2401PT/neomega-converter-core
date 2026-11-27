@@ -8,7 +8,7 @@ import (
 	"log"
 	"os"
 
-	"neomega-converter-core/mapping/patterns"
+	"neomega-converter-core/mapping/bannerpatterns"
 )
 
 func main() {
@@ -16,9 +16,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	table, err := patterns.Open(data)
+	table, err := bannerpatterns.Open(data)
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(table.BannerPattern("bo"))
+	fmt.Println(table.JavaName("bo"))
 }

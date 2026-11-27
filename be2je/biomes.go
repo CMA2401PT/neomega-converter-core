@@ -84,7 +84,7 @@ func applyBiomes2D(table *biomes.Table, data cellerbedrock.Biomes2D, result *con
 }
 
 func biomeName(table *biomes.Table, id int32) string {
-	if java, ok := table.Biome(id); ok {
+	if java, ok := table.JavaName(id); ok {
 		return java
 	}
 	// 未知编号按原版回退，和 mcconv 的 plains 兜底一致。

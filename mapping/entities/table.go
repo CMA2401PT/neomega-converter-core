@@ -2,8 +2,12 @@
 package entities
 
 import (
-	"neomega-converter-core/mapping"
+	"maps"
+	"slices"
 	"strings"
+
+	"neomega-converter-core/internal/mappingfile"
+	"neomega-converter-core/mapping/metadata"
 )
 
 // Supplements 保存上游主表缺少的版本对应关系。
@@ -19,69 +23,53 @@ type Data struct {
 	Supplements
 }
 
-// Table 保存一份版本数据的查询索引，可以在多个转换任务之间共享。
+// Table 提供实体名、普通实体的跳过规则和船的材质变体。
 type Table struct {
-	mapping.Info
-	entities            map[string]bool
-	javaIDs, bedrockIDs map[string]string
-	skipped             map[string]bool
-	BoatWoods           []string
+	info      metadata.Info
+	Names     Names
+	skipped   map[string]bool
+	BoatWoods BoatWoods
 }
 
-// New 从本主题的记录构造只读查询，可用来装配自定义数据。
+// New 使用调用方选定的实体数据构造独立索引。
 func New(d Data) *Table {
-	t := &Table{
-		entities:   make(map[string]bool, len(d.Names)),
-		javaIDs:    d.Aliases,
-		bedrockIDs: map[string]string{},
-		skipped:    map[string]bool{},
-		BoatWoods:  d.BoatWoods,
+	names := Names{
+		bedrockNames:   make(map[string]bool, len(d.Names)),
+		javaAliases:    maps.Clone(d.Aliases),
+		bedrockAliases: make(map[string]string, len(d.Aliases)),
 	}
 	for _, id := range d.Names {
-		t.entities[id] = true
+		names.bedrockNames[id] = true
 	}
 	for be, je := range d.Aliases {
-		t.bedrockIDs[je] = be
+		names.bedrockAliases[je] = be
 	}
+	skipped := make(map[string]bool, len(d.Skipped))
 	for _, id := range d.Skipped {
-		t.skipped[id] = true
+		skipped[id] = true
 	}
-	return t
+	return &Table{
+		Names:     names,
+		skipped:   skipped,
+		BoatWoods: BoatWoods{woods: slices.Clone(d.BoatWoods)},
+	}
 }
+
+// Metadata 返回加载文件的版本与来源。直接用 New 构造的表没有文件信息。
+func (t *Table) Metadata() metadata.Info { return t.info.Clone() }
 
 // Open 加载应用选择的主题文件。
 func Open(data []byte) (*Table, error) {
-	a, err := mapping.Decode[Data](data, "entities")
+	a, err := mappingfile.Decode[Data](data, "entities")
 	if err != nil {
 		return nil, err
 	}
 	t := New(a.Data)
-	t.Info = a.Info
+	t.info = a.Info
 	return t, nil
 }
 
-// KnownEntity 报告 Bedrock 是否有这个实体标识。
-func (t *Table) KnownEntity(id string) bool {
-	return t.entities[mapping.Namespaced(id)]
-}
-
-// JavaEntityID 返回 Bedrock 实体名对应的 Java 名。
-func (t *Table) JavaEntityID(bedrock string) (string, bool) {
-	bedrock = strings.TrimPrefix(bedrock, "minecraft:")
-	java, ok := t.javaIDs[bedrock]
-	return java, ok
-}
-
-// BedrockEntityID 返回 Java 实体名对应的 Bedrock 名；没有特例时同名。
-func (t *Table) BedrockEntityID(java string) string {
-	java = strings.TrimPrefix(java, "minecraft:")
-	if bedrock, ok := t.bedrockIDs[java]; ok {
-		return bedrock
-	}
-	return java
-}
-
-// SkipEntity 报告一个实体名（两版之一）是否属于瞬时实体。
-func (t *Table) SkipEntity(name string) bool {
+// ShouldSkipActor 报告普通实体转换是否应主动略过该名称，两侧共用这份规则。
+func (t *Table) ShouldSkipActor(name string) bool {
 	return t.skipped[strings.TrimPrefix(name, "minecraft:")]
 }

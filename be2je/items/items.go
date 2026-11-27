@@ -1,14 +1,12 @@
 package items
 
 import (
-	"neomega-converter-core/conversiondata"
 	"strings"
 
 	"neomega-blocks/ir"
-
 	"neomega-converter-core/be2je/internal/blockstate"
 	"neomega-converter-core/be2je/internal/textcomponent"
-
+	"neomega-converter-core/conversiondata"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -75,7 +73,7 @@ func resolveID(resources *conversiondata.BedrockToJavaItems, src nbt.Compound, n
 	if shortName(name) == "arrow" && aux > 0 {
 		return "minecraft:tipped_arrow", false
 	}
-	if java, ok := resources.Items.Item(name, aux); ok {
+	if java, ok := resources.Items.IDs.ToJava(name, aux); ok {
 		return java, false
 	}
 	// 表里没有的名字仍按已知类型兜底，换表前后行为保持稳定。
@@ -96,7 +94,7 @@ func components(resources *conversiondata.BedrockToJavaItems, tag nbt.Compound, 
 		if shortName(javaID) == "tipped_arrow" {
 			index--
 		}
-		potion, ok := resources.Items.PotionName(index)
+		potion, ok := resources.Items.Potions.JavaName(index)
 		if !ok || potion == "decay" {
 			return nil, false
 		}
@@ -112,7 +110,7 @@ func components(resources *conversiondata.BedrockToJavaItems, tag nbt.Compound, 
 		for _, enchant := range enchants {
 			id, idOK := enchant["id"].(int16)
 			level, levelOK := enchant["lvl"].(int16)
-			enchantment, known := resources.Items.EnchantmentName(id)
+			enchantment, known := resources.Items.Enchantments.JavaName(id)
 			if !idOK || !levelOK || !known {
 				return nil, false
 			}

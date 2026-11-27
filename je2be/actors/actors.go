@@ -6,17 +6,14 @@ import (
 	"encoding/binary"
 	"hash/fnv"
 	"math"
-	"neomega-converter-core/conversiondata"
-	"neomega-converter-core/mapping/entities"
-	"slices"
 	"strings"
 
 	"neomega-blocks/ir"
-
+	"neomega-converter-core/conversiondata"
+	"neomega-converter-core/internal/loottable"
 	"neomega-converter-core/je2be/internal/textcomponent"
 	"neomega-converter-core/je2be/items"
-	"neomega-converter-core/mapping"
-
+	"neomega-converter-core/mapping/entities"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -77,10 +74,13 @@ func convertOne(entityTable *entities.Table, resources *conversiondata.JavaToBed
 	if short == "" {
 		return nil, [8]byte{}, false
 	}
-	if entityTable.SkipEntity(short) {
+	if entityTable.ShouldSkipActor(short) {
 		return nil, [8]byte{}, true
 	}
-	bedrockID := entityTable.BedrockEntityID(short)
+	bedrockID, renamed := entityTable.Names.BedrockAlias(short)
+	if !renamed {
+		bedrockID = short
+	}
 	boatKind, boatVariant, isBoat := boat(entityTable.BoatWoods, short)
 	chestItems := false
 	if isBoat {
@@ -88,7 +88,7 @@ func convertOne(entityTable *entities.Table, resources *conversiondata.JavaToBed
 		chestItems = strings.Contains(short, "_chest_")
 	} else if short == "chest_minecart" || short == "hopper_minecart" {
 		chestItems = true
-	} else if !entityTable.KnownEntity(bedrockID) {
+	} else if !entityTable.Names.HasBedrockID(bedrockID) {
 		return nil, [8]byte{}, false
 	}
 
@@ -245,7 +245,7 @@ func convertOne(entityTable *entities.Table, resources *conversiondata.JavaToBed
 			entity["ChestItems"] = list
 		}
 		if loot, ok := source["LootTable"].(string); ok && loot != "" {
-			entity["LootTable"] = mapping.LootTableToBedrock(loot)
+			entity["LootTable"] = loottable.BedrockPath(loot)
 			if seed, ok := number(source["LootTableSeed"]); ok {
 				entity["LootTableSeed"] = int32(seed)
 			}
@@ -357,7 +357,7 @@ func boolByte(value bool) int8 {
 	return 0
 }
 
-func boat(woods []string, id string) (string, int32, bool) {
+func boat(woods entities.BoatWoods, id string) (string, int32, bool) {
 	wood, kind, chest := "", "", false
 	switch {
 	case strings.HasSuffix(id, "_chest_raft"):
@@ -371,14 +371,14 @@ func boat(woods []string, id string) (string, int32, bool) {
 	default:
 		return "", 0, false
 	}
-	index := slices.Index(woods, wood)
-	if index < 0 {
+	variant, ok := woods.BedrockVariant(wood)
+	if !ok {
 		return "", 0, false
 	}
 	if chest {
 		kind = "chest_boat"
 	}
-	return kind, int32(index), true
+	return kind, variant, true
 }
 
 func actorID(source nbt.Compound, short string, pos []float32) [8]byte {

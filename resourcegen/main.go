@@ -7,7 +7,8 @@ import (
 	"os"
 
 	"neomega-blocks/blockconv"
-	"neomega-converter-core/mapping"
+	"neomega-converter-core/internal/mappingfile"
+	"neomega-converter-core/mapping/metadata"
 	"neomega-converter-core/resourcegen/biomes"
 	"neomega-converter-core/resourcegen/entities"
 	"neomega-converter-core/resourcegen/items"
@@ -15,7 +16,7 @@ import (
 )
 
 type request struct {
-	mapping.Info
+	metadata.Info
 	Inputs      map[string]json.RawMessage
 	Supplements json.RawMessage
 	SchemaPath  string
@@ -49,7 +50,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	return json.NewEncoder(os.Stdout).Encode(mapping.Archive[any]{Info: r.Info, Data: data})
+	return json.NewEncoder(os.Stdout).Encode(mappingfile.Archive[any]{Info: r.Info, Data: data})
 }
 func main() {
 	if err := run(); err != nil {

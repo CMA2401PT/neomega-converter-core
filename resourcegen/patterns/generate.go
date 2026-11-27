@@ -7,8 +7,8 @@ import (
 	"maps"
 	"slices"
 
-	"neomega-converter-core/mapping"
-	lookup "neomega-converter-core/mapping/patterns"
+	"neomega-converter-core/internal/mcid"
+	lookup "neomega-converter-core/mapping/bannerpatterns"
 )
 
 type rawPattern struct {
@@ -30,7 +30,7 @@ func Build(source, supplements []byte) (lookup.Data, error) {
 	for _, name := range slices.Sorted(maps.Keys(raw)) {
 		code := raw[name].ID
 		if code != "" {
-			java := mapping.Namespaced(name)
+			java := mcid.Namespaced(name)
 			forward[code], reverse[java] = java, code
 		}
 	}
@@ -44,10 +44,10 @@ func Build(source, supplements []byte) (lookup.Data, error) {
 		}
 	}
 	for _, code := range slices.Sorted(maps.Keys(forward)) {
-		data.Forward = append(data.Forward, lookup.Entry{Code: code, Java: forward[code]})
+		data.BedrockToJava = append(data.BedrockToJava, lookup.BedrockToJavaEntry{Code: code, Java: forward[code]})
 	}
 	for _, java := range slices.Sorted(maps.Keys(reverse)) {
-		data.Reverse = append(data.Reverse, lookup.ReverseEntry{Java: java, Code: reverse[java]})
+		data.JavaToBedrock = append(data.JavaToBedrock, lookup.JavaToBedrockEntry{Java: java, Code: reverse[java]})
 	}
 	return data, nil
 }

@@ -1,11 +1,11 @@
 package container
 
 import (
-	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
 	"neomega-converter-core/be2je/blockentities"
+	"neomega-converter-core/internal/testresources"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -54,19 +54,6 @@ func TestCommonMissingItems(t *testing.T) {
 func TestCommonRejectsBadItems(t *testing.T) {
 	if _, err := Common(testresources.BedrockToJavaItems(), blockentities.Input{Source: nbt.Compound{"Items": "nope"}}, "minecraft:barrel"); err == nil {
 		t.Fatal("expected an error")
-	}
-}
-
-func TestLootPath(t *testing.T) {
-	for _, test := range []struct{ in, want string }{
-		{"loot_tables/chests/simple_dungeon.json", "minecraft:chests/simple_dungeon"},
-		{"chests/simple_dungeon.json", "minecraft:chests/simple_dungeon"},
-		{"minecraft:chests/simple_dungeon", "minecraft:chests/simple_dungeon"},
-		{"custom:path", "custom:path"},
-	} {
-		if got := LootPath(test.in); got != test.want {
-			t.Fatalf("LootPath(%q) = %q, want %q", test.in, got, test.want)
-		}
 	}
 }
 

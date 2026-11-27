@@ -2,6 +2,8 @@
 package mob_spawner
 
 import (
+	"strings"
+
 	"neomega-converter-core/je2be/blockentities"
 	"neomega-converter-core/mapping/entities"
 	nbt "neomega-nbt/presets/v1"
@@ -14,7 +16,7 @@ var timers = []string{
 	"MaxNearbyEntities", "RequiredPlayerRange", "SpawnRange",
 }
 
-func Convert(table *entities.Table, input blockentities.Input) (blockentities.Result, error) {
+func Convert(names entities.Names, input blockentities.Input) (blockentities.Result, error) {
 	entity := nbt.Compound{"id": "MobSpawner"}
 	for _, key := range timers {
 		if value, ok := blockentities.Number(input.Source[key]); ok {
@@ -24,7 +26,11 @@ func Convert(table *entities.Table, input blockentities.Input) (blockentities.Re
 	if spawn, ok := input.Source["SpawnData"].(nbt.Compound); ok {
 		if entityData, ok := spawn["entity"].(nbt.Compound); ok {
 			if id, ok := entityData["id"].(string); ok && id != "" {
-				entity["EntityIdentifier"] = "minecraft:" + table.BedrockEntityID(id)
+				name, renamed := names.BedrockAlias(id)
+				if !renamed {
+					name = strings.TrimPrefix(id, "minecraft:")
+				}
+				entity["EntityIdentifier"] = "minecraft:" + name
 			}
 		}
 	}

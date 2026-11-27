@@ -4,16 +4,14 @@
 package items
 
 import (
-	"neomega-converter-core/bedrockout"
-	"neomega-converter-core/conversiondata"
 	"sort"
 	"strings"
 
 	"neomega-blocks/ir"
-
+	"neomega-converter-core/bedrockout"
+	"neomega-converter-core/conversiondata"
 	"neomega-converter-core/je2be/internal/textcomponent"
 	itemmap "neomega-converter-core/mapping/items"
-
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -25,7 +23,7 @@ func ConvertItem(resources *conversiondata.JavaToBedrockItems, src nbt.Compound,
 	if id == "" || count <= 0 {
 		return nil
 	}
-	bedrock, data, ok := resources.Items.BedrockItem(id)
+	bedrock, data, ok := resources.Items.IDs.ToBedrock(id)
 	if !ok {
 		notify(report, id)
 		return nil
@@ -50,7 +48,7 @@ func ConvertItem(resources *conversiondata.JavaToBedrockItems, src nbt.Compound,
 	}
 
 	components, _ := src["components"].(nbt.Compound)
-	if damage, ok := potionDamage(resources.Items, id, components); ok {
+	if damage, ok := potionDamage(resources.Items.Potions, id, components); ok {
 		out["Damage"] = damage
 	}
 	tag := convertComponents(resources, id, components, report)
@@ -89,7 +87,7 @@ func convertComponents(resources *conversiondata.JavaToBedrockItems, id string, 
 	}
 
 	for _, key := range []string{"minecraft:enchantments", "minecraft:stored_enchantments"} {
-		enchants := enchantments(resources.Items, components[key])
+		enchants := enchantments(resources.Items.Enchantments, components[key])
 		if len(enchants) > 0 {
 			tag["ench"] = enchants
 		}
@@ -118,7 +116,7 @@ func convertComponents(resources *conversiondata.JavaToBedrockItems, id string, 
 }
 
 // potionDamage 把 Java 药水组件还原成 Bedrock 顶层的 Damage 编号。
-func potionDamage(table *itemmap.Table, id string, components nbt.Compound) (int16, bool) {
+func potionDamage(potions itemmap.NumberedNames[int32], id string, components nbt.Compound) (int16, bool) {
 	raw, exists := components["minecraft:potion_contents"]
 	if !exists {
 		return 0, false
@@ -131,7 +129,7 @@ func potionDamage(table *itemmap.Table, id string, components nbt.Compound) (int
 	if !ok {
 		return 0, false
 	}
-	index, ok := table.PotionIndex(name)
+	index, ok := potions.BedrockID(name)
 	if !ok {
 		return 0, false
 	}
@@ -141,7 +139,7 @@ func potionDamage(table *itemmap.Table, id string, components nbt.Compound) (int
 	return int16(index), true
 }
 
-func enchantments(table *itemmap.Table, raw any) []nbt.Compound {
+func enchantments(ids itemmap.NumberedNames[int16], raw any) []nbt.Compound {
 	compound, ok := raw.(nbt.Compound)
 	if !ok {
 		return nil
@@ -157,7 +155,7 @@ func enchantments(table *itemmap.Table, raw any) []nbt.Compound {
 	sort.Strings(names)
 	out := make([]nbt.Compound, 0, len(names))
 	for _, name := range names {
-		id, ok := table.EnchantmentID(name)
+		id, ok := ids.BedrockID(name)
 		if !ok {
 			continue
 		}

@@ -3,8 +3,6 @@ package be2je
 import (
 	"fmt"
 	"maps"
-	"neomega-converter-core/conversiondata"
-	"neomega-converter-core/mapping/entities"
 
 	"celler"
 	cellerbedrock "celler/bedrock"
@@ -36,7 +34,8 @@ import (
 	"neomega-converter-core/be2je/blockentities/skull"
 	"neomega-converter-core/be2je/internal/blockstate"
 	"neomega-converter-core/be2je/items"
-
+	"neomega-converter-core/conversiondata"
+	"neomega-converter-core/mapping/entities"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -63,7 +62,7 @@ var entityRules = map[string]entityRule{
 		return flower_pot.Convert(r.Items.Blocks, r.Schema, in)
 	},
 	banner.ID: func(r *conversiondata.BedrockToJavaBlockEntities, in blockentities.Input) (blockentities.Result, error) {
-		return banner.Convert(r.Patterns, in)
+		return banner.Convert(r.BannerPatterns, in)
 	},
 	shulker_box.ID:    itemRule(shulker_box.Convert),
 	jukebox.ID:        itemRule(jukebox.Convert),

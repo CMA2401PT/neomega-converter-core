@@ -20,5 +20,5 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(table.Biome(1))
+	fmt.Println(table.JavaName(1))
 }

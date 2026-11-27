@@ -6,7 +6,7 @@ import (
 
 	"neomega-converter-core/be2je/blockentities"
 	"neomega-converter-core/be2je/internal/textcomponent"
-	"neomega-converter-core/mapping"
+	"neomega-converter-core/internal/dye"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -52,7 +52,7 @@ func side(source nbt.Compound) nbt.Compound {
 	}
 	color := "black"
 	if argb, ok := source["SignTextColor"].(int32); ok {
-		color = nearestDye(argb & 0xFFFFFF)
+		color = dye.NearestName(argb & 0xFFFFFF)
 	}
 	glow, _ := source["IgnoreLighting"].(int8)
 	return nbt.Compound{
@@ -60,22 +60,6 @@ func side(source nbt.Compound) nbt.Compound {
 		"color":            color,
 		"has_glowing_text": flag(glow),
 	}
-}
-
-func nearestDye(rgb int32) string {
-	name := "black"
-	best := int32(3*255*255 + 1)
-	for index, dye := range mapping.DyeRGB {
-		r := (rgb>>16)&255 - (dye>>16)&255
-		g := (rgb>>8)&255 - (dye>>8)&255
-		b := rgb&255 - dye&255
-		// 平方距离保留同样的大小关系，无需开方。
-		distance := r*r + g*g + b*b
-		if distance < best {
-			best, name = distance, mapping.DyeNames[index]
-		}
-	}
-	return name
 }
 
 func flag(value int8) int8 {

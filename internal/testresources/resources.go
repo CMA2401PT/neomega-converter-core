@@ -2,18 +2,18 @@
 package testresources
 
 import (
-	"neomega-blocks/blockconv"
-	"neomega-converter-core/mapping/biomes"
-	"neomega-converter-core/mapping/entities"
-	"neomega-converter-core/mapping/items"
-	"neomega-converter-core/mapping/patterns"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sync"
 
+	"neomega-blocks/blockconv"
 	"neomega-converter-core/conversiondata"
+	"neomega-converter-core/mapping/bannerpatterns"
+	"neomega-converter-core/mapping/biomes"
+	"neomega-converter-core/mapping/entities"
+	"neomega-converter-core/mapping/items"
 )
 
 // Loader 使用指定的集成测试目录。默认在首次运行时生成本地测试资源。
@@ -59,9 +59,9 @@ func JavaToBedrockChunk() *conversiondata.JavaToBedrockChunk {
 func JavaToBedrockItems() *conversiondata.JavaToBedrockItems {
 	return must(Loader().JavaToBedrockItems())
 }
-func Patterns() *patterns.Table            { return must(Loader().Patterns()) }
-func Schema() blockconv.Schema             { return must(Loader().Schema()) }
-func Structure() *conversiondata.Structure { return must(Loader().Structure()) }
+func BannerPatterns() *bannerpatterns.Table { return must(Loader().BannerPatterns()) }
+func Schema() blockconv.Schema              { return must(Loader().Schema()) }
+func Structure() *conversiondata.Structure  { return must(Loader().Structure()) }
 
 func BedrockToJavaBlockEntities() *conversiondata.BedrockToJavaBlockEntities {
 	return must(Loader().BedrockToJavaBlockEntities())

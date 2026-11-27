@@ -3,9 +3,10 @@ package entities
 import (
 	"encoding/json"
 	"fmt"
-	"neomega-converter-core/mapping"
-	lookup "neomega-converter-core/mapping/entities"
 	"sort"
+
+	"neomega-converter-core/internal/mcid"
+	lookup "neomega-converter-core/mapping/entities"
 )
 
 func Names(data []byte) ([]string, error) {
@@ -15,13 +16,13 @@ func Names(data []byte) ([]string, error) {
 	}
 	names := make([]string, 0, len(raw))
 	for name := range raw {
-		names = append(names, mapping.Namespaced(name))
+		names = append(names, mcid.Namespaced(name))
 	}
 	sort.Strings(names)
 	return names, nil
 }
 
-// Build 将上游实体清单与两侧异名、瞬时实体和船材质规则装配在一起。
+// Build 将上游实体清单与两侧异名、要跳过的实体和船材质规则装配在一起。
 func Build(source, supplements []byte) (lookup.Data, error) {
 	var data lookup.Data
 	names, err := Names(source)

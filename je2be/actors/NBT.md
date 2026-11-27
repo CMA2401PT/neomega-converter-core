@@ -7,7 +7,7 @@ Java 实体存在 `entities/` region；Bedrock 用 `digp` 索引和 `actorprefix
 
 | Java | Bedrock |
 |---|---|
-| `id` | `identifier`，经 `resources.Entities.BedrockEntityID` 改名 |
+| `id` | `identifier`，用实体表中的 Bedrock 异名，未登记异名时使用原名 |
 | `Pos`、`Motion` | 同名 Float 列表 |
 | `Rotation` | 同名 Float 列表 |
 | `UUID` | `UniqueID`，取 IntArray 的后两个 Int |

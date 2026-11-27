@@ -2,10 +2,10 @@ package structure
 
 import (
 	"maps"
-	"strings"
 
 	"celler"
 	cellerjava "celler/java"
+	"neomega-converter-core/internal/mcid"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -16,17 +16,9 @@ func javaBlockEntity(x, y, z int32, id string, data nbt.Compound) cellerjava.Blo
 	if data != nil {
 		value = maps.Clone(data)
 	}
-	value["id"] = namespaced(id)
+	value["id"] = mcid.Namespaced(id)
 	value["x"], value["y"], value["z"] = x, y, z
 	return cellerjava.BlockEntity{Pos: celler.BlockPos{X: x, Y: y, Z: z}, NBT: value}
-}
-
-// namespaced 给没有命名空间的 id 补 minecraft:；结构文件里两种写法都有。
-func namespaced(id string) string {
-	if id == "" || strings.Contains(id, ":") {
-		return id
-	}
-	return "minecraft:" + id
 }
 
 // tilePosition 读取方块实体的坐标：Sponge 包装写在 Pos，原版写 x/y/z；Pos 优先。
@@ -68,7 +60,7 @@ func schemEntity(raw nbt.Compound) (nbt.Compound, bool) {
 		delete(out, "Id")
 		delete(out, "Data")
 	}
-	out["id"] = namespaced(id)
+	out["id"] = mcid.Namespaced(id)
 	out["Pos"] = pos
 	return out, true
 }
@@ -84,7 +76,7 @@ func shiftEntity(raw nbt.Compound, origin [3]int32) (nbt.Compound, bool) {
 	for axis := range 3 {
 		pos[axis] += float64(origin[axis])
 	}
-	out["id"] = namespaced(id)
+	out["id"] = mcid.Namespaced(id)
 	out["Pos"] = pos
 	return out, true
 }

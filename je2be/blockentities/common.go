@@ -2,11 +2,11 @@ package blockentities
 
 import (
 	"fmt"
-	"neomega-converter-core/conversiondata"
 
+	"neomega-converter-core/conversiondata"
+	"neomega-converter-core/internal/loottable"
 	"neomega-converter-core/je2be/internal/textcomponent"
 	"neomega-converter-core/je2be/items"
-	"neomega-converter-core/mapping"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -40,7 +40,7 @@ func Common(resources *conversiondata.JavaToBedrockItems, input Input) (nbt.Comp
 		entity["CustomName"] = textcomponent.ToSection(name)
 	}
 	if loot, ok := input.Source["LootTable"].(string); ok && loot != "" {
-		entity["LootTable"] = mapping.LootTableToBedrock(loot)
+		entity["LootTable"] = loottable.BedrockPath(loot)
 	}
 	if seed, ok := Number(input.Source["LootTableSeed"]); ok {
 		entity["LootTableSeed"] = seed

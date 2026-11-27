@@ -4,12 +4,12 @@ package container
 
 import (
 	"fmt"
-	"neomega-converter-core/conversiondata"
 
 	"neomega-converter-core/be2je/blockentities"
 	"neomega-converter-core/be2je/internal/textcomponent"
 	"neomega-converter-core/be2je/items"
-	"neomega-converter-core/mapping"
+	"neomega-converter-core/conversiondata"
+	"neomega-converter-core/internal/loottable"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -44,16 +44,13 @@ func Common(resources *conversiondata.BedrockToJavaItems, input blockentities.In
 		entity["CustomName"] = textcomponent.Styled(name)
 	}
 	if loot, ok := input.Source["LootTable"].(string); ok && loot != "" {
-		entity["LootTable"] = LootPath(loot)
+		entity["LootTable"] = loottable.JavaID(loot)
 	}
 	if seed, ok := Number(input.Source["LootTableSeed"]); ok {
 		entity["LootTableSeed"] = seed
 	}
 	return entity, nil
 }
-
-// LootPath 把 Bedrock 的战利品表路径换成 Java 的资源位置。
-func LootPath(path string) string { return mapping.LootTableToJava(path) }
 
 // Convert 生成“Java 方块实体 id 由调用方固定”的容器规则。
 func Convert(javaID string) func(*conversiondata.BedrockToJavaItems, blockentities.Input) (blockentities.Result, error) {

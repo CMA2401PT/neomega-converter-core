@@ -2,15 +2,13 @@ package export
 
 import (
 	"encoding/json"
-	"neomega-blocks/blockconv"
-	"neomega-converter-core/mapping/biomes"
 
 	cellerbedrock "celler/bedrock"
+	"neomega-blocks/blockconv"
 	"neomega-blocks/ir"
-
 	"neomega-converter-core/bedrockout"
-	"neomega-converter-core/mapping"
-
+	"neomega-converter-core/internal/gamerules"
+	"neomega-converter-core/mapping/biomes"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -46,16 +44,17 @@ func ConvertLevel(blocks *blockconv.BlockConverter, biomes *biomes.Table, docume
 	root["rainTime"] = int32(number(data, "rainTime", 0, &report))
 	root["lightningTime"] = int32(number(data, "thunderTime", 0, &report))
 
-	for _, rule := range mapping.GameRules {
-		source, exists := gameRules(data)[rule.Java]
+	rules, _ := data["GameRules"].(nbt.Compound)
+	for javaName, bedrockName := range gamerules.Names {
+		source, exists := rules[javaName]
 		if !exists {
 			continue
 		}
 		switch source := source.(type) {
 		case string:
-			root[rule.Bedrock] = boolByte(source == "true")
+			root[bedrockName] = boolByte(source == "true")
 		case int32:
-			root[rule.Bedrock] = source
+			root[bedrockName] = source
 		}
 	}
 
@@ -78,14 +77,6 @@ func ConvertLevel(blocks *blockconv.BlockConverter, biomes *biomes.Table, docume
 		report.DefaultedFields = append(report.DefaultedFields, "RandomSeed")
 	}
 	return bedrockout.Level(root), report
-}
-
-func gameRules(data nbt.Compound) nbt.Compound {
-	rules, _ := data["GameRules"].(nbt.Compound)
-	if rules == nil {
-		return nbt.Compound{}
-	}
-	return rules
 }
 
 type flatLayer struct {
@@ -122,7 +113,7 @@ func flatWorld(blocks *blockconv.BlockConverter, biomes *biomes.Table, data nbt.
 	}
 	out := flatWorldData{}
 	if biome, ok := flat["biome"].(string); ok {
-		if id, ok := biomes.BedrockBiome(biome); ok {
+		if id, ok := biomes.BedrockID(biome); ok {
 			out.BiomeID = id
 		}
 	}

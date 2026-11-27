@@ -7,7 +7,7 @@ import (
 	"maps"
 	"slices"
 
-	"neomega-converter-core/mapping"
+	"neomega-converter-core/internal/mcid"
 	lookup "neomega-converter-core/mapping/biomes"
 )
 
@@ -33,13 +33,13 @@ func Build(geyser, bedrock []byte) (lookup.Data, error) {
 	forward := make(map[int32]string)
 	for _, java := range slices.Sorted(maps.Keys(javaBiomes)) {
 		id := javaBiomes[java].BedrockID
-		data.Reverse = append(data.Reverse, lookup.ReverseEntry{Java: java, ID: id})
-		if _, exists := forward[id]; !exists || java == mapping.Namespaced(names[id]) {
+		data.JavaToBedrock = append(data.JavaToBedrock, lookup.JavaToBedrockEntry{Java: java, ID: id})
+		if _, exists := forward[id]; !exists || java == mcid.Namespaced(names[id]) {
 			forward[id] = java
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(forward)) {
-		data.Forward = append(data.Forward, lookup.Entry{ID: id, Bedrock: names[id], Java: forward[id]})
+		data.BedrockToJava = append(data.BedrockToJava, lookup.BedrockToJavaEntry{ID: id, Bedrock: names[id], Java: forward[id]})
 	}
 	return data, nil
 }

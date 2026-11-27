@@ -4,9 +4,9 @@ package sign
 import (
 	"strings"
 
+	"neomega-converter-core/internal/dye"
 	"neomega-converter-core/je2be/blockentities"
 	"neomega-converter-core/je2be/internal/textcomponent"
-	"neomega-converter-core/mapping"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -53,7 +53,7 @@ func side(raw any) nbt.Compound {
 		}
 	}
 	argb := int32(-16777216)
-	if rgb, ok := mapping.DyeRGBValue(color); ok {
+	if rgb, ok := dye.RGB(color); ok {
 		argb = rgb | -16777216
 	}
 	return nbt.Compound{

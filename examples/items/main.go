@@ -20,5 +20,5 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(table.Item("bed", 14))
+	fmt.Println(table.IDs.ToJava("bed", 14))
 }

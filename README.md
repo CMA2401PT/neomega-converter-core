@@ -7,7 +7,7 @@
 
 应用把资源目录传给 `conversiondata.NewLoader(files)`，再选择这次调用需要的主题。加载器只读该主题依赖的文件，并让同一目录的多个资源组共享只读索引。转换函数直接接收具体的表或资源组。应用已有查询对象时，也可以直接构造[资源组](conversiondata/resources.go)。
 
-例如，`loader.BedrockToJavaItems()` 装配 Bedrock 物品表、旧物品调色板和方块转换能力，可以直接传给 `be2je/items.ConvertItem`。只读旗帜图案时，`loader.Patterns()` 只打开 `patterns.json.gz`。需要完整区块转换时选择 `loader.BedrockToJavaChunk()` 或 `loader.JavaToBedrockChunk()`。
+例如，`loader.BedrockToJavaItems()` 装配 Bedrock 物品表、旧物品调色板和方块转换能力，可以直接传给 `be2je/items.ConvertItem`。只读旗帜图案时，`loader.BannerPatterns()` 只打开 `patterns.json.gz`。需要完整区块转换时选择 `loader.BedrockToJavaChunk()` 或 `loader.JavaToBedrockChunk()`。
 
 ## 整体结构
 
@@ -354,9 +354,9 @@ section 解码失败通过 `error` 返回。
 
 `Options.Dimension` 使用 Java 相对目录或 Bedrock 的 `0`、`1`、`2`。Java 标准维度与自定义维度目录在打开时扫描，维度列表和初始相机位置放进 `Source.Info`。`Options.Structure` 直接承接转换预算、并发和进度回调；`Info` 区分用户入口与实际世界路径，并说明是否复用了结构输出。
 
-Java 来源暴露 `JavaReader`，用单一读取协程访问 celler 和 PackFS，缓存地形与实体压缩记录。调用方并发请求记录，再在自己的任务内解码。Bedrock 来源暴露 `BedrockReads`，把地形、实体和占用表读取纳入同一个关闭屏障。`Source.Close` 等待原始读取结束再关闭文件或数据库；取消一个转换等待者不会提前释放仍在使用的句柄。
+Java 来源暴露 `JavaReader`，用单一读取协程访问 celler 和 PackFS，在 32 MiB 预算内按区块坐标缓存地形与实体的压缩记录。调用方并发请求记录，再在自己的任务内解码。Bedrock 来源暴露 `BedrockReads`，把地形、实体和占用表读取纳入同一个关闭屏障。`Source.Close` 等待原始读取结束再关闭文件或数据库；取消一个转换等待者不会提前释放仍在使用的句柄。
 
-PackFS 使用 `OpenReadOnly`，可读取无写权限的容器，打开和关闭均保持容器原样。`worldinput` 不组合渲染资源，Bedrock 转换与邻接修复由应用选用。`bytecache` 提供按字节预算淘汰的缓存，Java 读取器与 viewer 的响应缓存共用它。
+PackFS 使用 `OpenReadOnly`，可读取无写权限的容器，打开和关闭均保持容器原样。`worldinput` 不组合渲染资源，Bedrock 转换与邻接修复由应用选用。
 
 ## 按坐标读取与缓存
 
@@ -383,7 +383,9 @@ PackFS 使用 `OpenReadOnly`，可读取无写权限的容器，打开和关闭�
 
 ## 生成并使用资源
 
-只查一种映射时，应用可以单独生成和加载那张表。生成规则在 `resourcegen/<主题>`，查询代码在 `mapping/<主题>`。四个可运行的示例分别演示[物品](examples/items/main.go)、[群系](examples/biomes/main.go)、[旗帜图案](examples/patterns/main.go)和[实体](examples/entities/main.go)。
+只查一种映射时，应用可以单独生成和加载那张表。群系、旗帜图案、物品和实体的查询包分别是 `mapping/biomes`、`mapping/bannerpatterns`、`mapping/items` 和 `mapping/entities`。四个可运行的示例分别演示[物品](examples/items/main.go)、[群系](examples/biomes/main.go)、[旗帜图案](examples/patterns/main.go)和[实体](examples/entities/main.go)。
+
+一份物品表提供三种查询。物品名与变体走 `table.IDs`，附魔和药水编号分别走 `table.Enchantments` 和 `table.Potions`。实体表的 `Names` 可以查询 Bedrock 是否收录某个实体，也可以查询两侧的异名。普通实体转换另外使用 `ShouldSkipActor` 决定是否略过实体，使用 `BoatWoods` 解释船的材质编号。要核对应用加载的是哪个版本，可以从任一主题表的 `Metadata()` 读取版本与上游来源。
 
 在本模块目录执行以下命令，先生成群系表，再用它查询 Bedrock 编号 1。
 

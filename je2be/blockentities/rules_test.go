@@ -1,9 +1,9 @@
 package blockentities_test
 
 import (
-	"neomega-converter-core/internal/testresources"
 	"testing"
 
+	"neomega-converter-core/internal/testresources"
 	"neomega-converter-core/je2be/blockentities"
 	"neomega-converter-core/je2be/blockentities/beacon"
 	"neomega-converter-core/je2be/blockentities/brewing_stand"
@@ -100,7 +100,7 @@ func TestBeacon(t *testing.T) {
 }
 
 func TestMobSpawner(t *testing.T) {
-	entity := run(t)(mob_spawner.Convert(testresources.Entities(), blockentities.Input{
+	entity := run(t)(mob_spawner.Convert(testresources.Entities().Names, blockentities.Input{
 		Source: nbt.Compound{
 			"Delay":     int16(20),
 			"SpawnData": nbt.Compound{"entity": nbt.Compound{"id": "minecraft:zombified_piglin"}},

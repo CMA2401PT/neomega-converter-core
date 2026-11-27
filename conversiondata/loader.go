@@ -3,13 +3,14 @@ package conversiondata
 import (
 	"fmt"
 	"io/fs"
+	"sync"
+
 	"neomega-blocks/blockconv"
 	"neomega-blocks/ir"
+	"neomega-converter-core/mapping/bannerpatterns"
 	"neomega-converter-core/mapping/biomes"
 	"neomega-converter-core/mapping/entities"
 	"neomega-converter-core/mapping/items"
-	"neomega-converter-core/mapping/patterns"
-	"sync"
 )
 
 // Loader 按需装配同一目录下的资源，供上层应用选择转换方向。每个解码结果可由多个资源组共用。
@@ -23,7 +24,7 @@ type Loader struct {
 	schematicCache                  cached[blockconv.SchematicJava]
 	itemsCache                      cached[*items.Table]
 	biomesCache                     cached[*biomes.Table]
-	patternsCache                   cached[*patterns.Table]
+	bannerPatternsCache             cached[*bannerpatterns.Table]
 	entitiesCache                   cached[*entities.Table]
 	java2BedrockBlockCvtCache       cached[*blockconv.BlockConverter]
 	bedrock2JavaBlockCvtCache       cached[*blockconv.BlockConverter]
@@ -103,9 +104,9 @@ func (l *Loader) Biomes() (*biomes.Table, error) {
 	return readTable(l.files, "biomes.json.gz", &l.biomesCache, biomes.Open)
 }
 
-// Patterns 只打开旗帜图案表。
-func (l *Loader) Patterns() (*patterns.Table, error) {
-	return readTable(l.files, "patterns.json.gz", &l.patternsCache, patterns.Open)
+// BannerPatterns 只打开旗帜图案表。
+func (l *Loader) BannerPatterns() (*bannerpatterns.Table, error) {
+	return readTable(l.files, "patterns.json.gz", &l.bannerPatternsCache, bannerpatterns.Open)
 }
 
 // Entities 只打开实体的名称、异名和变体表。

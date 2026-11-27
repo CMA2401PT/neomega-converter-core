@@ -20,5 +20,5 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(table.KnownEntity("chicken"))
+	fmt.Println(table.Names.HasBedrockID("chicken"))
 }

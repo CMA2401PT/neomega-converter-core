@@ -8,19 +8,17 @@ package je2be
 import (
 	"fmt"
 	"maps"
-	"neomega-blocks/blockconv"
-	"neomega-converter-core/bedrockout"
-	"neomega-converter-core/conversiondata"
-	"neomega-converter-core/mapping/biomes"
 	"sort"
 
 	"celler"
 	cellerbedrock "celler/bedrock"
 	cellerjava "celler/java"
 	"celler/layer_storage"
+	"neomega-blocks/blockconv"
 	"neomega-blocks/ir"
-
 	converter "neomega-converter-core"
+	"neomega-converter-core/bedrockout"
+	"neomega-converter-core/conversiondata"
 	javaactors "neomega-converter-core/je2be/actors"
 	"neomega-converter-core/je2be/blockentities"
 	"neomega-converter-core/je2be/blockentities/banner"
@@ -37,7 +35,7 @@ import (
 	"neomega-converter-core/je2be/blockentities/mob_spawner"
 	"neomega-converter-core/je2be/blockentities/shulker_box"
 	"neomega-converter-core/je2be/blockentities/sign"
-
+	"neomega-converter-core/mapping/biomes"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -65,7 +63,7 @@ var entityRules = map[string]entityRule{
 	furnace.BlastID:  itemRule(furnace.Convert),
 	furnace.SmokerID: itemRule(furnace.Convert),
 	banner.ID: func(r *conversiondata.JavaToBedrockBlockEntities, in blockentities.Input) (blockentities.Result, error) {
-		return banner.Convert(r.Patterns, in)
+		return banner.Convert(r.BannerPatterns, in)
 	},
 	sign.ID:          plainRule(sign.Convert),
 	sign.HangingID:   plainRule(sign.Convert),
@@ -75,7 +73,7 @@ var entityRules = map[string]entityRule{
 	brewing_stand.ID: itemRule(brewing_stand.Convert),
 	beacon.ID:        plainRule(beacon.Convert),
 	mob_spawner.ID: func(r *conversiondata.JavaToBedrockBlockEntities, in blockentities.Input) (blockentities.Result, error) {
-		return mob_spawner.Convert(r.Entities, in)
+		return mob_spawner.Convert(r.Entities.Names, in)
 	},
 	campfire.ID:               itemRule(campfire.Convert),
 	"minecraft:soul_campfire": itemRule(campfire.Convert),
@@ -355,10 +353,10 @@ func convertBiomes(table *biomes.Table, biomes *[64]string) *layer_storage.Palet
 }
 
 func bedrockBiome(table *biomes.Table, java string) int32 {
-	if id, ok := table.BedrockBiome(java); ok {
+	if id, ok := table.BedrockID(java); ok {
 		return id
 	}
-	if id, ok := table.BedrockBiome("minecraft:plains"); ok {
+	if id, ok := table.BedrockID("minecraft:plains"); ok {
 		return id
 	}
 	return 1

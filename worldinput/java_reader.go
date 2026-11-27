@@ -8,7 +8,6 @@ import (
 	"celler"
 	"celler/java"
 	"celler/java/region"
-	"neomega-converter-core/bytecache"
 )
 
 // chunkRequest 把索引扫描送到拥有 World 的协程。
@@ -65,7 +64,7 @@ func NewJavaReader(world *java.World, dim java.Dimension) *JavaReader {
 // run 把文件访问与解码分离，等待者取消后仍等底层 I/O 完成再归还句柄。
 func (s *JavaReader) run(ctx context.Context, world *java.World, dim java.Dimension) {
 	defer close(s.done)
-	cache := bytecache.New[celler.ChunkPos, JavaRecords](32 << 20)
+	cache := newJavaRecordCache(32 << 20)
 	for {
 		select {
 		case <-ctx.Done():
@@ -84,7 +83,7 @@ func (s *JavaReader) run(ctx context.Context, world *java.World, dim java.Dimens
 			if request.ctx.Err() != nil {
 				continue
 			}
-			record, ok := cache.Get(request.pos)
+			record, ok := cache.get(request.pos)
 			var err error
 			if !ok {
 				for index, kind := range []java.RegionKind{java.Terrain, java.Entities} {
@@ -99,13 +98,7 @@ func (s *JavaReader) run(ctx context.Context, world *java.World, dim java.Dimens
 					record[index] = &value
 				}
 				if err == nil {
-					size := 0
-					for _, value := range record {
-						if value != nil {
-							size += len(value.Data)
-						}
-					}
-					cache.Put(request.pos, record, size)
+					cache.put(request.pos, record)
 				}
 			}
 			request.reply <- sourceResult{

@@ -7,7 +7,6 @@ import (
 	"celler/layer_storage"
 	converter "neomega-converter-core"
 	"neomega-converter-core/mapping/biomes"
-
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -80,7 +79,7 @@ func biomes3D(table *biomes.Table, chunk *converter.BedrockChunk) (*cellerbedroc
 
 func plainsPalette(table *biomes.Table) *layer_storage.Palette[int32] {
 	id := int32(1)
-	if value, ok := table.BedrockBiome("minecraft:plains"); ok {
+	if value, ok := table.BedrockID("minecraft:plains"); ok {
 		id = value
 	}
 	return layer_storage.MakePaletteStorage(id)

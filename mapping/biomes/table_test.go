@@ -6,18 +6,19 @@ import (
 	"encoding/json"
 	"testing"
 
-	"neomega-converter-core/mapping"
+	"neomega-converter-core/internal/mappingfile"
 	"neomega-converter-core/mapping/biomes"
 	"neomega-converter-core/mapping/items"
+	"neomega-converter-core/mapping/metadata"
 )
 
 // 同一编号可由不同应用解释为不同群系，两张表都只依赖自己的归档。
 func TestOpenIndependentVersions(t *testing.T) {
 	var tables []*biomes.Table
 	for _, name := range []string{"example:first", "example:second"} {
-		archive := mapping.Archive[biomes.Data]{
-			Info: mapping.Info{Topic: "biomes", BedrockVersion: name},
-			Data: biomes.Data{Forward: []biomes.Entry{{ID: 7, Java: name}}},
+		archive := mappingfile.Archive[biomes.Data]{
+			Info: metadata.Info{Topic: "biomes", BedrockVersion: name},
+			Data: biomes.Data{BedrockToJava: []biomes.BedrockToJavaEntry{{ID: 7, Java: name}}},
 		}
 		var buf bytes.Buffer
 		writer := gzip.NewWriter(&buf)
@@ -37,8 +38,8 @@ func TestOpenIndependentVersions(t *testing.T) {
 		tables = append(tables, table)
 	}
 	for _, table := range tables {
-		if name, ok := table.Biome(7); !ok || name != table.BedrockVersion {
-			t.Fatalf("版本 %s 的群系 7 = %s, %v", table.BedrockVersion, name, ok)
+		if name, ok := table.JavaName(7); !ok || name != table.Metadata().BedrockVersion {
+			t.Fatalf("版本 %s 的群系 7 = %s, %v", table.Metadata().BedrockVersion, name, ok)
 		}
 	}
 }

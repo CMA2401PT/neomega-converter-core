@@ -1,7 +1,6 @@
 package je2be_test
 
 import (
-	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
@@ -12,6 +11,7 @@ import (
 	bedrockchest "neomega-converter-core/be2je/blockentities/chest"
 	bedrockfurnace "neomega-converter-core/be2je/blockentities/furnace"
 	bedrocksign "neomega-converter-core/be2je/blockentities/sign"
+	"neomega-converter-core/internal/testresources"
 	javaentities "neomega-converter-core/je2be/blockentities"
 	javabanner "neomega-converter-core/je2be/blockentities/banner"
 	javachest "neomega-converter-core/je2be/blockentities/chest"
@@ -84,7 +84,7 @@ func TestFurnaceRoundTrip(t *testing.T) {
 }
 
 func TestBannerRoundTrip(t *testing.T) {
-	forward, err := bedrockbanner.Convert(testresources.Patterns(), bedrockentities.Input{
+	forward, err := bedrockbanner.Convert(testresources.BannerPatterns(), bedrockentities.Input{
 		Base: `minecraft:white_banner ["rotation"="0"]`,
 		Source: nbt.Compound{
 			"Base": int32(14), // 红色
@@ -97,7 +97,7 @@ func TestBannerRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	back, err := javabanner.Convert(testresources.Patterns(), javaentities.Input{
+	back, err := javabanner.Convert(testresources.BannerPatterns(), javaentities.Input{
 		SourceState: forward.State,
 		Base:        `minecraft:red_banner []`,
 		Source:      forward.BlockEntity,
