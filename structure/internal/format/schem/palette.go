@@ -1,11 +1,12 @@
-package structure
+package schem
 
 import (
 	"fmt"
 	"maps"
-	"neomega-blocks/ir"
 	"slices"
 	"strings"
+
+	"neomega-blocks/ir"
 )
 
 // parseSchemPalette 把 Sponge 的「状态文本 → 下标」表展开成按下标排列的 Java 调色板。
@@ -88,26 +89,4 @@ func parseState(spec string) (ir.IRBlock, error) {
 		return "", fmt.Errorf("schem: block state %q", spec)
 	}
 	return block, nil
-}
-
-// javaPaletteEntry 是 Java 结构里的调色板条目：方块名加属性表。
-type javaPaletteEntry struct {
-	Name       string
-	Properties map[string]any
-}
-
-// javaPalette 把 Java 调色板条目转成整理过的 IR 状态。
-func javaPalette(entries []javaPaletteEntry) ([]ir.IRBlock, error) {
-	if len(entries) == 0 {
-		return nil, fmt.Errorf("structure: empty Java palette")
-	}
-	result := make([]ir.IRBlock, len(entries))
-	for i, entry := range entries {
-		block, err := ir.NewIRBlockFromGo(entry.Name, entry.Properties)
-		if err != nil {
-			return nil, err
-		}
-		result[i] = block.Tidy()
-	}
-	return result, nil
 }

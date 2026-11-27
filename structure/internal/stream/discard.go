@@ -1,4 +1,4 @@
-package structure
+package stream
 
 import (
 	rawnbt "neomega-nbt"

@@ -1,47 +1,44 @@
-package structure
+package stream
 
 import (
-	"bufio"
-	"compress/gzip"
 	"encoding/binary"
 	"fmt"
 	"io"
-	"os"
 
 	rawnbt "neomega-nbt"
 	goencode "neomega-nbt/encoder-go-object"
 )
 
-// numberStream 在 NBT 接收端合并连续重复值，只把游程写进临时文件。
+// Numbers 在 NBT 接收端合并连续重复值，只把游程写进临时文件。
 // 元数据可出现在数组之后，因此读取数组时不能假定尺寸或调色板已经可用。
-type numberStream struct {
-	dir     string
-	temp    *tempWriter
+type Numbers struct {
+	Dir     string
+	temp    *Records
 	number  streamNumber
 	value   uint64
 	run     uint64
-	count   int64
-	varints bool
+	Count   int64
+	Varints bool
 	partial uint32
 	shift   uint
 }
 
 // streamNumber 是数组元素的接收器：每个元素推进一个计数为 1 的游程。
-type streamNumber struct{ stream *numberStream }
+type streamNumber struct{ stream *Numbers }
 
 func (v *streamNumber) GetReciver(rawnbt.HighLevelValueType) (goencode.ValueReciver, error) {
 	return goencode.ValueReciver{TrivialValReciver: func(_ any, n int64) error { return v.stream.push(uint64(n), 1) }}, nil
 }
 
-func (s *numberStream) GetReciver(t rawnbt.HighLevelValueType) (goencode.ValueReciver, error) {
+func (s *Numbers) GetReciver(t rawnbt.HighLevelValueType) (goencode.ValueReciver, error) {
 	if t.IsList() {
-		return goencode.ValueReciver{ListConstructor: &numberList{numberStream: s}}, nil
+		return goencode.ValueReciver{ListConstructor: &numberList{Numbers: s}}, nil
 	}
 	return goencode.ValueReciver{ArrayConstructor: s}, nil
 }
 
-func (s *numberStream) start() error {
-	temp, err := newTempWriter(s.dir, "numbers-*")
+func (s *Numbers) start() error {
+	temp, err := NewRecords(s.Dir, "numbers-*")
 	if err != nil {
 		return err
 	}
@@ -50,25 +47,25 @@ func (s *numberStream) start() error {
 	return nil
 }
 
-func (s *numberStream) GetReusableElementPointer(rawnbt.HighLevelValueType, int) (any, error) {
+func (s *Numbers) GetReusableElementPointer(rawnbt.HighLevelValueType, int) (any, error) {
 	if err := s.start(); err != nil {
 		return nil, err
 	}
 	return &s.number, nil
 }
-func (s *numberStream) OnNextElement() error     { return nil }
-func (s *numberStream) HasFlag(rawnbt.Flag) bool { return false }
-func (s *numberStream) EmptyArray(t rawnbt.HighLevelValueType) error {
+func (s *Numbers) OnNextElement() error     { return nil }
+func (s *Numbers) HasFlag(rawnbt.Flag) bool { return false }
+func (s *Numbers) EmptyArray(t rawnbt.HighLevelValueType) error {
 	if err := s.start(); err != nil {
 		return err
 	}
 	return s.finish()
 }
-func (s *numberStream) OnArrayFinish() error { return s.finish() }
+func (s *Numbers) OnArrayFinish() error { return s.finish() }
 
 // ConsumeByteArray 直接复用一块读缓冲，绕过每字节的 NBT 事件和反射。
 // 返回 true 表示接收器已接管这块数据，上层不必再走元素接收路径。
-func (s *numberStream) ConsumeByteArray(length int, read func([]byte) error) (bool, error) {
+func (s *Numbers) ConsumeByteArray(length int, read func([]byte) error) (bool, error) {
 	if err := s.start(); err != nil {
 		return true, err
 	}
@@ -80,7 +77,7 @@ func (s *numberStream) ConsumeByteArray(length int, read func([]byte) error) (bo
 		}
 		for index := 0; index < len(batch); {
 			b := batch[index]
-			if !s.varints || (s.shift == 0 && b < 128) {
+			if !s.Varints || (s.shift == 0 && b < 128) {
 				// 非 varint 数据，或者单字节值：整段相同字节合并成一个游程。
 				end := index + 1
 				for end < len(batch) && batch[end] == b {
@@ -93,7 +90,7 @@ func (s *numberStream) ConsumeByteArray(length int, read func([]byte) error) (bo
 				continue
 			}
 			index++
-			// 调色板索引是 32 位 varint，最多 5 字节；第 5 字节只剩 4 位有效。
+			// 调色板索引是 32 位 varint，最多 5 字节；非负 int32 的第 5 字节最多为 7。
 			if s.shift == 28 && b > 7 {
 				return true, fmt.Errorf("schem: invalid palette varint")
 			}
@@ -117,8 +114,8 @@ func (s *numberStream) ConsumeByteArray(length int, read func([]byte) error) (bo
 }
 
 // push 把 count 个相同值并入当前游程，值变化时先写出上一个游程。
-func (s *numberStream) push(value, count uint64) error {
-	s.count += int64(count)
+func (s *Numbers) push(value, count uint64) error {
+	s.Count += int64(count)
 	if s.run != 0 && s.value != value {
 		if err := s.flush(); err != nil {
 			return err
@@ -129,110 +126,104 @@ func (s *numberStream) push(value, count uint64) error {
 	return nil
 }
 
-func (s *numberStream) flush() error {
+func (s *Numbers) flush() error {
 	if s.run == 0 {
 		return nil
 	}
 	var data [20]byte
 	n := binary.PutUvarint(data[:], s.value)
 	n += binary.PutUvarint(data[n:], s.run)
-	_, err := s.temp.records.Write(data[:n])
+	_, err := s.temp.Writer.Write(data[:n])
 	s.run = 0
 	return err
 }
 
-// finish 写出最后一个游程并完成压缩；之后可以 open 读取。
-func (s *numberStream) finish() error {
+// finish 写出最后一个游程并完成压缩；之后可以 Open 读取。
+func (s *Numbers) finish() error {
 	if err := s.flush(); err != nil {
 		return err
 	}
-	return s.temp.close()
+	return s.temp.Finish()
 }
 
-// discard 释放没有正常收尾的临时文件。
-func (s *numberStream) discard() error {
+// Close 释放没有正常收尾的临时文件。
+func (s *Numbers) Close() error {
 	if s.temp == nil {
 		return nil
 	}
-	return s.temp.discard()
+	return s.temp.Close()
 }
 
-// numberList 是 numberStream 的 List 形式；元素逐个交给 streamNumber。
-type numberList struct{ *numberStream }
+// numberList 是 Numbers 的 List 形式；元素逐个交给 streamNumber。
+type numberList struct{ *Numbers }
 
 func (s *numberList) GetReusableElementPointer(t rawnbt.HighLevelValueType, length int, _ bool) (any, error) {
-	return s.numberStream.GetReusableElementPointer(t, length)
+	return s.Numbers.GetReusableElementPointer(t, length)
 }
 func (s *numberList) NonTypedEmptyList() error                         { return s.EmptyArray(rawnbt.TrivialInt) }
 func (s *numberList) TypedEmptyList(t rawnbt.HighLevelValueType) error { return s.EmptyArray(t) }
 func (s *numberList) OnListFinish() error                              { return s.finish() }
 
-// runReader 每次只解出一个游程，消费方可以整段跳过空气。
-type runReader struct {
-	file             *os.File
-	zipped           *gzip.Reader
-	reader           *bufio.Reader
-	value, remaining uint64
+// Runs 每次只解出一个游程，消费方可以整段跳过空气。
+type Runs struct {
+	*RecordReader
+	Value, Remaining uint64
 }
 
-func (s *numberStream) open() (*runReader, error) {
-	// 文件里没有这个数组时 temp 为空；报错而不是当成全零数据。
+// Open 从第一个游程开始回读。字段缺失与显式空数组分别处理。
+func (s *Numbers) Open() (*Runs, error) {
 	if s.temp == nil {
 		return nil, fmt.Errorf("structure: missing numeric array")
 	}
-	f, err := os.Open(s.temp.path)
+	r, err := s.temp.Reader()
 	if err != nil {
 		return nil, err
 	}
-	zipped, err := gzip.NewReader(bufio.NewReaderSize(f, 1024*1024))
-	if err != nil {
-		f.Close()
-		return nil, err
-	}
-	return &runReader{file: f, zipped: zipped, reader: bufio.NewReaderSize(zipped, 64*1024)}, nil
+	return &Runs{RecordReader: r}, nil
 }
 
-func (r *runReader) close() { r.zipped.Close(); r.file.Close() }
+// Present 表示源文件包含这个数组，即使它的长度为零。
+func (s *Numbers) Present() bool { return s.temp != nil }
 
-// next 换到下一个游程。读完整个文件时返回 io.EOF。
-func (r *runReader) next() error {
-	value, err := binary.ReadUvarint(r.reader)
+// Next 换到下一个游程。读完整个文件时返回 io.EOF。
+func (r *Runs) Next() error {
+	value, err := binary.ReadUvarint(r.Reader)
 	if err != nil {
 		return err
 	}
-	count, err := binary.ReadUvarint(r.reader)
+	count, err := binary.ReadUvarint(r.Reader)
 	if err != nil {
 		return err
 	}
-	r.value, r.remaining = value, count
+	r.Value, r.Remaining = value, count
 	return nil
 }
 
-// one 解出下一个值，游程用尽时自动换到下一条。
-func (r *runReader) one() (uint64, error) {
-	if r.remaining == 0 {
-		if err := r.next(); err != nil {
+// One 解出下一个值，游程用尽时自动换到下一条。
+func (r *Runs) One() (uint64, error) {
+	if r.Remaining == 0 {
+		if err := r.Next(); err != nil {
 			return 0, err
 		}
 	}
-	r.remaining--
-	return r.value, nil
+	r.Remaining--
+	return r.Value, nil
 }
 
-// eachRun 不展开重复值，让空间重排以游程为单位工作。
-func (s *numberStream) eachRun(visit func(value, count uint64) error) error {
-	r, err := s.open()
+// EachRun 不展开重复值，让空间重排以游程为单位工作。
+func (s *Numbers) EachRun(visit func(value, count uint64) error) error {
+	r, err := s.Open()
 	if err != nil {
 		return err
 	}
-	defer r.close()
+	defer r.Close()
 	for {
-		if err := r.next(); err == io.EOF {
+		if err := r.Next(); err == io.EOF {
 			return nil
 		} else if err != nil {
 			return err
 		}
-		if err := visit(r.value, r.remaining); err != nil {
+		if err := visit(r.Value, r.Remaining); err != nil {
 			return err
 		}
 	}

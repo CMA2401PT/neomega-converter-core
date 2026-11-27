@@ -1,4 +1,4 @@
-package structure
+package mcworld
 
 import (
 	"archive/zip"
@@ -10,11 +10,13 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"neomega-converter-core/structure/internal/stream"
 )
 
-// convertMCWorld 把原生世界包展开成目录：世界文件原样拷贝，不翻译数据库。
-func convertMCWorld(j *job) error {
-	archive, err := zip.OpenReader(j.input)
+// Extract 把原生世界包展开成目录：世界文件原样拷贝，不翻译数据库。
+func Extract(ctx context.Context, input, output string, report stream.Report) error {
+	archive, err := zip.OpenReader(input)
 	if err != nil {
 		return err
 	}
@@ -23,10 +25,10 @@ func convertMCWorld(j *job) error {
 	if err != nil {
 		return err
 	}
-	j.report(Progress{Stage: "extracting", Total: int64(len(archive.File))})
+	report("extracting", 0, int64(len(archive.File)))
 	for index, file := range archive.File {
-		j.report(Progress{Stage: "extracting", Completed: int64(index), Total: int64(len(archive.File))})
-		if err := j.ctx.Err(); err != nil {
+		report("extracting", int64(index), int64(len(archive.File)))
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		relative, ok := strings.CutPrefix(file.Name, prefix)
@@ -37,7 +39,7 @@ func convertMCWorld(j *job) error {
 		if strings.Contains(relative, "\\") || !filepath.IsLocal(filepath.FromSlash(relative)) {
 			return fmt.Errorf("mcworld: invalid path %q", file.Name)
 		}
-		target := filepath.Join(j.output, filepath.FromSlash(relative))
+		target := filepath.Join(output, filepath.FromSlash(relative))
 		if file.FileInfo().IsDir() {
 			if err := os.MkdirAll(target, 0755); err != nil {
 				return err
@@ -47,7 +49,7 @@ func convertMCWorld(j *job) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
 			return err
 		}
-		if err := copyEntry(j.ctx, file, target); err != nil {
+		if err := copyEntry(ctx, file, target); err != nil {
 			return err
 		}
 	}
@@ -85,6 +87,6 @@ func copyEntry(ctx context.Context, file *zip.File, target string) error {
 	if err != nil {
 		return err
 	}
-	_, copyErr := io.Copy(dest, contextReader{ctx: ctx, reader: source})
+	_, copyErr := io.Copy(dest, stream.ContextReader{Context: ctx, Reader: source})
 	return errors.Join(copyErr, dest.Close())
 }

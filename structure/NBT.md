@@ -4,6 +4,16 @@
 
 Java 来源保存 Java 状态；基岩来源保存基岩状态。Java 输出为 1.21.4 的区块布局，基岩输出为原生 LevelDB。文件格式解析属于 converter-core，存档与区块读写复用 celler。
 
+## 从输入格式到世界
+
+入口按扩展名选择转换器，负责准备临时目录和发布完整的存档。[格式注册表](formats.go)列出了六种输入各自的入口。
+
+每种格式在 `internal/format` 下有一个包，负责解释自己的字段、调色板和坐标顺序。例如，原版模板逐条提供坐标，而 Sponge 用连续索引表示方块。两者都把放置结果交给同一个 Java 世界写出器。多个 Java 格式共用的源调色板和实体字段由 `javafields` 解释。[输入格式](internal/format)
+
+大字段可能早于调色板出现，因此 `stream` 先把连续相同的数值合并为一条带长度的记录，也称游程。模板的逐条放置记录复用同样的压缩文件读写。字段接收完成后即可释放该字段的压缩缓冲，等元数据齐全后再顺序回读。[流式读取](internal/stream)
+
+为了按区块写出，`world` 把这些记录按水平片区暂存。Java 沿 X 轴、基岩沿 Z 轴保留连续方块，到片区边界才切段。两个版本共用暂存文件、内存配额和有序调度，各自组装原生区块。mcworld 是已成形的世界压缩包，直接逐条解压即可。[片区和世界写出](internal/world)
+
 ## 方块数据
 
 | 格式 | 来源字段与排列 | 写出行为 |
@@ -15,7 +25,7 @@ Java 来源保存 Java 状态；基岩来源保存基岩状态。Java 输出为 
 | Java nbt 模板 | size、palette 或 palettes、blocks 中的 pos/state/nbt | 多套 palettes 选择第一套；blocks 用可复用接收器逐条暂存，不构造完整列表 |
 | mcstructure v1 | size、structure.block_indices、palette.default.block_palette | X-Y-Z（Z 最快）；保留最多两层，-1 表示空位；条目 name/states/version 原样保留 |
 
-空数组、数组长度与体积不符、越界索引、损坏或截断的 NBT 返回错误。gzip 输入在根 NBT 结束后继续校验尾部，拒绝校验失败与多余数据。未使用的元数据通过丢弃接收器消费，不创建动态数组。需要保存的调色板及实体 NBT 仍占用与其数量相关的内存。
+必需方块数组的长度与体积不符、越界索引、损坏或截断的 NBT 都会返回错误。litematic 的单条目调色板可以用显式空的 BlockStates 数组代表全区域。gzip 输入在根 NBT 结束后继续校验尾部，拒绝校验失败与多余数据。未使用的元数据通过丢弃接收器消费，不创建动态数组。需要保存的调色板及实体 NBT 仍占用与其数量相关的内存。
 
 ## 有预算的写出
 
@@ -35,7 +45,7 @@ mcstructure 使用 structure_world_origin 放置。Java 与 Bedrock 都会整体
 
 Java 方块实体保留源 payload，重写 id 和绝对 x/y/z。Sponge v2 的额外字段与 v3 的 Data 子字段均保留。部分 Alpha schematic 使用 Sponge 的 Pos/Id 包装，也按该包装提取。litematic 的方块实体坐标相对区域最小角，普通实体 Pos 相对 Position。原版模板从条目的 nbt 读取实体内容，坐标取外层 pos。
 
-Java 普通实体写入 entities region。源数据缺少实体 id 或三项 Pos 时跳过。历史实体名称、物品结构、告示牌字段、命令与其他版本专属 NBT 保持原文，不执行完整的 DataFixer 升级；因此结构能被读取和预览并不保证所有历史游戏行为已迁移。
+Java 普通实体写入 entities region。schem、schematic 和 litematic 的实体缺少 id 或三项 Pos 时跳过。原版模板保留内层 nbt 的实体字段，并用外层 pos 写入位置。历史实体名称、物品结构、告示牌字段、命令与其他版本专属 NBT 保持原文，不执行完整的 DataFixer 升级；因此结构能被读取和预览并不保证所有历史游戏行为已迁移。
 
 mcstructure 的 block_position_data 通过线性下标恢复世界位置并保留方块实体 NBT。普通实体的 Pos 加上结构原点，写入 digp/actorprefix，并按排序后的片区预分配新的 UniqueID，编号不依赖任务完成顺序。原有实体引用关系不重新连接。两层方块不会为存盘而转换为 Java 的 waterlogged；预览时才复用基岩到 Java 的转换与修复。
 
@@ -51,7 +61,7 @@ mcworld 本身就是原生世界的 zip 包，转换只负责解压。支持 lev
 
 ```sh
 go run ./apps/neomega-converter/cmd/structure-to-world -input /path/to/build.schem
-./check.sh neomega-nbt neomega-blocks neomega-celler neomega-converter-core apps/neomega-converter apps/neomega-viewer
+go test ./neomega-converter-core/...
 ```
 
 性能测量先构建程序，把输入和输出都放在 SSD；输出必须选新目录，以免测到拒绝覆盖的路径：

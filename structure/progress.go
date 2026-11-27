@@ -1,6 +1,11 @@
 package structure
 
-import "neomega-converter-core/internal/pipeline"
+import (
+	"time"
+
+	"neomega-converter-core/internal/pipeline"
+	"neomega-converter-core/structure/internal/stream"
+)
 
 // Progress 描述当前阶段的工作量。Total 为零表示该阶段无法预先计数。
 // reading 按压缩源文件字节计数，writing 按片区计数，extracting 按 zip 条目计数；
@@ -28,4 +33,24 @@ func (o Options) withDefaults() Options {
 		o.MemoryMiB = pipeline.DefaultMemoryMiB
 	}
 	return o
+}
+
+// newReporter 返回带去重的进度回调：同一阶段 200 ms 内只转发一次，阶段切换和完成不节流。
+// 没有回调时返回空函数，调用方不必再判空。
+func newReporter(progress func(Progress), started time.Time) stream.Report {
+	if progress == nil {
+		return func(string, int64, int64) {}
+	}
+	var last time.Time
+	stage := ""
+	return func(stageName string, done, total int64) {
+		value := Progress{Stage: stageName, Completed: done, Total: total}
+		now := time.Now()
+		if value.Stage == stage && value.Completed != value.Total && now.Sub(last) < 200*time.Millisecond {
+			return
+		}
+		stage, last = value.Stage, now
+		value.ElapsedSeconds = now.Sub(started).Seconds()
+		progress(value)
+	}
 }

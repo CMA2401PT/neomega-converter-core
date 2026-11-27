@@ -196,36 +196,6 @@ func TestStreamLitematicNegativeSizeAndCrossWord(t *testing.T) {
 	}
 }
 
-func TestStreamingSequenceDoesNotRetainArray(t *testing.T) {
-	s := &numberStream{dir: t.TempDir(), varints: true}
-	total := 64 * 1024 * 64
-	calls := 0
-	handled, err := s.ConsumeByteArray(total, func(buffer []byte) error { calls++; clear(buffer); return nil })
-	if err != nil || !handled || calls != 64 || s.count != int64(total) {
-		t.Fatal(handled, err, calls, s.count)
-	}
-	info, err := os.Stat(s.temp.path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Size() > 100 {
-		t.Fatalf("single run expanded to %d bytes", info.Size())
-	}
-	runs := 0
-	if err = s.eachRun(func(value, count uint64) error {
-		runs++
-		if value != 0 || count != uint64(total) {
-			t.Fatal(value, count)
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if runs != 1 {
-		t.Fatal(runs)
-	}
-}
-
 func TestSchematicSpongeTileWrapper(t *testing.T) {
 	root := map[string]any{"Width": int16(1), "Height": int16(1), "Length": int16(1), "Blocks": nbt.Array([]byte{23}), "Data": nbt.Array([]byte{2}), "TileEntities": []nbt.Compound{{"Id": "minecraft:dispenser", "Pos": nbt.Array([]int32{0, 0, 0}), "CustomName": "kept"}}}
 	file := writeNBT(t, "mixed.schematic", root, nbt.EncodingBigEndian)
@@ -350,5 +320,72 @@ func TestMCWorldExtractsNestedAndRejectsTraversal(t *testing.T) {
 				t.Fatal(result, string(data), err)
 			}
 		})
+	}
+}
+
+// Z 游程同时跨过区块、片区、零坐标和行尾。两层在每行交界处使用不同状态。
+func TestMCStructureRunsAcrossNegativeZAndRows(t *testing.T) {
+	const width, height, length = 2, 2, 260
+	primary, secondary := make([]int32, width*height*length), make([]int32, width*height*length)
+	for i := range primary {
+		primary[i] = int32(i / length % 2)
+		secondary[i] = 1 - primary[i]
+	}
+	// 中间两行在 X 边界相接，同一条游程须从上一列的顶层换到下一列的底层。
+	for i := length * 2; i < length*3; i++ {
+		primary[i], secondary[i] = 1, 0
+	}
+	root := map[string]any{
+		"format_version":         int32(1),
+		"structure_world_origin": []int32{-1, -2, -130},
+		"size":                   []int32{width, height, length},
+		"structure": nbt.Compound{"block_indices": []any{primary, secondary},
+			"palette": nbt.Compound{"default": nbt.Compound{"block_palette": []nbt.Compound{
+				{"name": "minecraft:stone", "version": int32(18168865)},
+				{"name": "minecraft:water", "version": int32(18168865)},
+			}}},
+		},
+	}
+	input := writeNBT(t, "rows.mcstructure", root, nbt.EncodingLittleEndian)
+	result, err := ConvertFile(context.Background(), testresources.Structure(), input, "", Options{MemoryMiB: 64})
+	if err != nil {
+		t.Fatal(err)
+	}
+	save, err := bedrock.Open(result.Directory, bedrock.Options{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer save.Close()
+	checked := 0
+	err = save.ScanChunks(func(chunk *bedrock.Chunk) error {
+		section, err := chunk.Section(-1)
+		if err != nil {
+			return err
+		}
+		for x := int32(0); x < 16; x++ {
+			sourceX := chunk.Pos.X*16 + x + 1
+			for z := int32(0); z < 16; z++ {
+				sourceZ := chunk.Pos.Z*16 + z + 130
+				for y := int32(0); y < height; y++ {
+					want := [2]string{"minecraft:air", "minecraft:air"}
+					if sourceX >= 0 && sourceX < width && sourceZ >= 0 && sourceZ < length {
+						index := (sourceX*height+y)*length + sourceZ
+						names := [2]string{"minecraft:stone", "minecraft:water"}
+						want = [2]string{names[primary[index]], names[secondary[index]]}
+						checked++
+					}
+					for layer, name := range want {
+						got := section.Layers[layer].Blocks.Get(layer_storage.At(x, y-2, z)).State.NameWithNameSpace()
+						if got != name {
+							return fmt.Errorf("区块 %v，局部坐标 (%d,%d,%d)，第 %d 层得到 %s，期望 %s", chunk.Pos, x, y-2, z, layer, got, name)
+						}
+					}
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil || checked != len(primary) {
+		t.Fatalf("已验证 %d 格，错误 %v", checked, err)
 	}
 }

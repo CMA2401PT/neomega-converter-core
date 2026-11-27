@@ -1,10 +1,12 @@
-package structure
+package java
 
 import (
 	"encoding/json"
-	nbt "neomega-nbt/presets/v1"
 	"os"
 	"path/filepath"
+
+	"neomega-converter-core/structure/internal/world"
+	nbt "neomega-nbt/presets/v1"
 )
 
 // writeHeightPack 为超高 Java 结构提供与区块高度一致的维度定义，游戏加载时不会截断。
@@ -22,7 +24,7 @@ func writeHeightPack(dir string, level *nbt.Document, maxY int32) error {
 	dimension := map[string]any{
 		"ambient_light": 0, "bed_works": true, "coordinate_scale": 1, "effects": "minecraft:overworld",
 		"has_ceiling": false, "has_raids": true, "has_skylight": true,
-		"height": maxY - minWorldY, "logical_height": maxY - minWorldY, "min_y": minWorldY,
+		"height": maxY - world.MinY, "logical_height": maxY - world.MinY, "min_y": world.MinY,
 		"infiniburn": "#minecraft:infiniburn_overworld", "monster_spawn_block_light_limit": 0,
 		"monster_spawn_light_level": map[string]any{"type": "minecraft:uniform", "min_inclusive": 0, "max_inclusive": 7},
 		"natural":                   true, "piglin_safe": false, "respawn_anchor_works": false, "ultrawarm": false,
