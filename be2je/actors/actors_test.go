@@ -1,6 +1,7 @@
 package actors
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
@@ -27,7 +28,7 @@ func TestConvertGeneric(t *testing.T) {
 			{"Count": int8(0), "Name": ""},
 		},
 	}
-	entity, known := Convert(source)
+	entity, known := Convert(testresources.Entities(), testresources.BedrockToJavaItems(), source)
 	if !known || entity == nil {
 		t.Fatalf("known=%v entity=%v", known, entity)
 	}
@@ -58,7 +59,7 @@ func TestConvertGeneric(t *testing.T) {
 }
 
 func TestConvertItemEntity(t *testing.T) {
-	entity, known := Convert(nbt.Compound{
+	entity, known := Convert(testresources.Entities(), testresources.BedrockToJavaItems(), nbt.Compound{
 		"identifier": "minecraft:item",
 		"Pos":        []float32{0, 64, 0},
 		"Item":       nbt.Compound{"Name": "minecraft:oak_log", "Count": int8(2), "Slot": int8(0)},
@@ -90,7 +91,7 @@ func TestConvertBoats(t *testing.T) {
 		{"chest_boat", 1, "minecraft:spruce_chest_boat"},
 		{"chest_boat", 7, "minecraft:bamboo_chest_raft"},
 	} {
-		entity, known := Convert(nbt.Compound{
+		entity, known := Convert(testresources.Entities(), testresources.BedrockToJavaItems(), nbt.Compound{
 			"identifier": "minecraft:" + test.kind,
 			"Pos":        []float32{0, 64, 0},
 			"Variant":    test.variant,
@@ -102,13 +103,13 @@ func TestConvertBoats(t *testing.T) {
 }
 
 func TestConvertClassifies(t *testing.T) {
-	if entity, known := Convert(nbt.Compound{"identifier": "minecraft:arrow", "Pos": []float32{0, 0, 0}}); entity != nil || !known {
+	if entity, known := Convert(testresources.Entities(), testresources.BedrockToJavaItems(), nbt.Compound{"identifier": "minecraft:arrow", "Pos": []float32{0, 0, 0}}); entity != nil || !known {
 		t.Fatalf("skipped entity: %v %v", entity, known)
 	}
-	if entity, known := Convert(nbt.Compound{"identifier": "minecraft:zombie"}); entity != nil || !known {
+	if entity, known := Convert(testresources.Entities(), testresources.BedrockToJavaItems(), nbt.Compound{"identifier": "minecraft:zombie"}); entity != nil || !known {
 		t.Fatalf("incomplete entity: %v %v", entity, known)
 	}
-	if entity, known := Convert(nbt.Compound{"identifier": "minecraft:not_a_real_entity", "Pos": []float32{0, 0, 0}}); entity != nil || known {
+	if entity, known := Convert(testresources.Entities(), testresources.BedrockToJavaItems(), nbt.Compound{"identifier": "minecraft:not_a_real_entity", "Pos": []float32{0, 0, 0}}); entity != nil || known {
 		t.Fatalf("unknown entity: %v %v", entity, known)
 	}
 }

@@ -2,6 +2,7 @@ package chest
 
 import (
 	"fmt"
+	"neomega-converter-core/conversiondata"
 
 	"neomega-blocks/ir"
 	"neomega-converter-core/be2je/blockentities"
@@ -10,7 +11,7 @@ import (
 
 const ID = "Chest"
 
-func Convert(input blockentities.Input) (blockentities.Result, error) {
+func Convert(resources *conversiondata.BedrockToJavaItems, input blockentities.Input) (blockentities.Result, error) {
 	state, err := pairedState(input)
 	if err != nil {
 		return blockentities.Result{}, err
@@ -19,7 +20,7 @@ func Convert(input blockentities.Input) (blockentities.Result, error) {
 	if input.Base.NameWithNameSpace() == "minecraft:trapped_chest" {
 		id = "minecraft:trapped_chest"
 	}
-	entity, err := container.Common(input, id)
+	entity, err := container.Common(resources, input, id)
 	if err != nil {
 		return blockentities.Result{}, err
 	}

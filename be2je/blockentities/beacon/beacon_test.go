@@ -8,8 +8,7 @@ import (
 )
 
 func TestConvert(t *testing.T) {
-	got, err := Convert(blockentities.Input{
-		Base:   "minecraft:beacon []",
+	got, err := Convert(blockentities.Input{Base: "minecraft:beacon []",
 		Source: nbt.Compound{"primary": int32(1), "secondary": int32(10)},
 	})
 	if err != nil {
@@ -22,8 +21,7 @@ func TestConvert(t *testing.T) {
 }
 
 func TestUnknownEffectIgnored(t *testing.T) {
-	got, err := Convert(blockentities.Input{
-		Base:   "minecraft:beacon []",
+	got, err := Convert(blockentities.Input{Base: "minecraft:beacon []",
 		Source: nbt.Compound{"primary": int32(2)},
 	})
 	if err != nil {

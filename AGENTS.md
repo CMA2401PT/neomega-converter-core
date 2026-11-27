@@ -25,7 +25,7 @@
 | 同一格的第二层 | 含水 | `be2je.ConvertChunk` 的层组合 |
 | 同一格的源方块实体 | 床颜色、花盆、旗帜底色、箱子物品、告示牌文字 | `be2je/blockentities/<子包>`，并在 `be2je/convert.go` 的表里加一行 |
 | 物品 | 附魔、物品变体、嵌套容器 | `be2je/items`，由方块实体规则调用 |
-| 邻居的 Java 状态 | 栅栏、楼梯、snowy、树叶距离 | `neomega-viewer-core/fixer/java-postprocess` |
+| 邻居的 Java 状态 | 栅栏、楼梯、snowy、树叶距离 | `neomega-view-utils/fixer/java-postprocess` |
 | 生物群系 | 数字 id 到 Java 名、Data3D/2D | `be2je.ConvertChunk` 的群系合并 |
 | 方块实体要变成 Java 实体 | 展示框 | `be2je/blockentities/<子包>`，在 `Result.Entity` 里返回 |
 | 普通实体 | 生物、盔甲架、掉落物 | `be2je/actors` |
@@ -54,18 +54,18 @@ Java → Bedrock 方向的入口与差异见 `je2be/NBT.md`。
 
 ## 映射数据
 
-物品名、生物群系、旗帜图案和实体名由 [third_party](third_party/README.md) 生成并内嵌。
-不要在业务代码里手写这些表，也不要直接改 `data/tables.json.gz`。
-换版本时改 `third_party/sources.lock.json` 的 ref、commit 与 sha256，再运行生成器。
-方块表与旧状态升级规则仍由 neomega-blocks 维护，不要复制进本模块。
+[非方块映射](resourcegen/README.md)由各应用使用版本锁生成，应用可用 conversiondata.NewLoader 按需装配。底层规则接收自己使用的表或方向资源组。更改对应关系时更新来源锁或主题生成器。方块生成规则由 neomega-blocks 维护。
 
 ## 验收
 
-从工作区根目录执行：
+从本模块目录运行 `go test ./...`。需要完整资源的测试在首次运行时生成共用数据；已有配套资源时，可用环境变量 `NEOMEGA_CONVERSION_TABLES` 指定目录。真实子区块输入保存在 `be2je/testdata`。
+
+区块示例可单独验收：
 
 ```sh
-go run ./neomega-converter-core/examples/convert-chunk
-./check.sh neomega-converter-core
+cd examples/convert-chunk
+go generate
+go run .
 ```
 
 新增例子应放在 `examples/<场景>/main.go`，用显式类型和中文阶段注释解释源版本、坐标及错误处理，避免要求读者查内部代码才能运行。

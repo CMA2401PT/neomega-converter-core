@@ -2,6 +2,7 @@
 package shulker_box
 
 import (
+	"neomega-converter-core/conversiondata"
 	"neomega-converter-core/je2be/blockentities"
 )
 
@@ -9,8 +10,8 @@ const ID = "minecraft:shulker_box"
 
 var bedrockFacing = map[string]int8{"down": 0, "up": 1, "north": 2, "south": 3, "west": 4, "east": 5}
 
-func Convert(input blockentities.Input) (blockentities.Result, error) {
-	entity, err := blockentities.Common(input)
+func Convert(resources *conversiondata.JavaToBedrockItems, input blockentities.Input) (blockentities.Result, error) {
+	entity, err := blockentities.Common(resources, input)
 	if err != nil {
 		return blockentities.Result{}, err
 	}

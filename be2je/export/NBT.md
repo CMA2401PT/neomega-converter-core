@@ -40,7 +40,7 @@ Byte 值写 `"true"`/`"false"`，Int 值原样写。
 
 `FlatWorldLayers` 是 JSON，含 `biome_id` 和 `block_layers`。
 每个 `block_name` 先经方块表转成 Java 名，`count` 写 `height`，
-群系编号经 `third_party` 转成 Java 名。解析失败时退回噪声生成器。
+群系编号经应用的群系表 转成 Java 名。解析失败时退回噪声生成器。
 
 ## 降级
 

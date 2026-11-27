@@ -2,9 +2,11 @@ package flower_pot
 
 import (
 	"fmt"
+	"neomega-blocks/blockconv"
+	"neomega-converter-core/conversiondata"
 
 	"neomega-blocks/ir"
-	java "neomega-blocks/presets/java/v1"
+
 	"neomega-converter-core/be2je/blockentities"
 	"neomega-converter-core/be2je/internal/blockstate"
 	nbt "neomega-nbt/presets/v1"
@@ -18,7 +20,7 @@ var pottedNameExceptions = map[string]string{
 	"flowering_azalea": "potted_flowering_azalea_bush",
 }
 
-func Convert(input blockentities.Input) (blockentities.Result, error) {
+func Convert(blocks *conversiondata.BedrockToJavaBlocks, schema blockconv.Schema, input blockentities.Input) (blockentities.Result, error) {
 	// 植物的 Bedrock 名称可能与 Java 不同，先转换植物，再查询对应盆栽是否存在。
 	result := blockentities.Result{State: input.Base}
 	value, exists := input.Source["PlantBlock"]
@@ -38,7 +40,7 @@ func Convert(input blockentities.Input) (blockentities.Result, error) {
 	if err != nil {
 		return blockentities.Result{}, err
 	}
-	converted, ok := blockstate.ToJava(source)
+	converted, ok := blockstate.ToJava(blocks, source)
 	if !ok {
 		return result, nil
 	}
@@ -48,7 +50,7 @@ func Convert(input blockentities.Input) (blockentities.Result, error) {
 		pottedName = "potted_" + plantName
 	}
 	name = "minecraft:" + pottedName
-	if _, ok := java.BlockProperties(name); !ok {
+	if _, ok := schema.BlockProperties(name); !ok {
 		return result, nil
 	}
 	return blockentities.Result{State: ir.IRBlock(name + " []")}, nil

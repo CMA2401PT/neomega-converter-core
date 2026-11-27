@@ -11,8 +11,7 @@ import (
 
 func TestModernSign(t *testing.T) {
 	base := ir.IRBlock(`minecraft:oak_sign ["rotation"="0"]`)
-	got, err := Convert(blockentities.Input{
-		Base: base,
+	got, err := Convert(blockentities.Input{Base: base,
 		Source: nbt.Compound{
 			"Text": "旧文字",
 			"FrontText": nbt.Compound{
@@ -55,8 +54,7 @@ func TestLegacyAndHangingSign(t *testing.T) {
 	} {
 		t.Run(test.block, func(t *testing.T) {
 			base := ir.IRBlock(test.block + " []")
-			got, err := Convert(blockentities.Input{
-				Base: base,
+			got, err := Convert(blockentities.Input{Base: base,
 				Source: nbt.Compound{
 					"Text": "旧版", "SignTextColor": int32(0xF9FFFE), "IgnoreLighting": int8(1),
 				},

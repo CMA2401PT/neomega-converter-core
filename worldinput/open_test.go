@@ -2,6 +2,7 @@ package worldinput
 
 import (
 	"context"
+	"neomega-converter-core/internal/testresources"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -63,7 +64,7 @@ func TestJavaDimensionsAndPack(t *testing.T) {
 				}
 			}
 			for i, dim := range dimensions {
-				source, err := Open(context.Background(), Options{Path: path, Dimension: dim})
+				source, err := Open(context.Background(), testresources.Loader().Schema, testresources.Loader().Structure, Options{Path: path, Dimension: dim})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -102,12 +103,12 @@ func TestStructureConversionAndReuse(t *testing.T) {
 		t.Fatal(err)
 	}
 	options := Options{Path: path, Structure: structure.Options{MemoryMiB: 32}}
-	if _, err := Open(context.Background(), options); err == nil {
+	if _, err := Open(context.Background(), testresources.Loader().Schema, testresources.Loader().Structure, options); err == nil {
 		t.Fatal("转换未使用预算")
 	}
 	progress := 0
 	options.Structure = structure.Options{MemoryMiB: 64, Workers: 1, Progress: func(value structure.Progress) { progress++ }}
-	source, err := Open(context.Background(), options)
+	source, err := Open(context.Background(), testresources.Loader().Schema, testresources.Loader().Structure, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +123,7 @@ func TestStructureConversionAndReuse(t *testing.T) {
 		t.Fatal(err)
 	}
 	progress = 0
-	source, err = Open(context.Background(), options)
+	source, err = Open(context.Background(), testresources.Loader().Schema, testresources.Loader().Structure, options)
 	if err != nil {
 		t.Fatal(err)
 	}

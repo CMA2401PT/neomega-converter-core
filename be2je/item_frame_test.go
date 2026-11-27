@@ -1,12 +1,13 @@
 package be2je
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
 	"celler/layer_storage"
 	"neomega-blocks/ir"
-	"neomega-converter-core"
+	converter "neomega-converter-core"
 	"neomega-converter-core/be2je/blockentities"
 	"neomega-converter-core/be2je/blockentities/item_frame"
 
@@ -17,7 +18,7 @@ func TestFrameItemResolverIsOptIn(t *testing.T) {
 	layers := [][]ir.IRBlock{airLayer()}
 	layers[0][0] = `minecraft:frame ["facing_direction"=3]`
 	chunk := fixtureChunk(t, layers, map[[3]uint8]string{{0, 0, 0}: `{id:"ItemFrame",ItemRotation:90f,Item:{Name:"example:new_item",Count:1b,Damage:0s,tag:{display:{Name:"test"}}}}`}, 0)
-	before, err := ConvertChunk(chunk)
+	before, err := ConvertChunk(testresources.BedrockToJavaChunk(), chunk)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +26,7 @@ func TestFrameItemResolverIsOptIn(t *testing.T) {
 		t.Fatalf("legacy fixture: %+v", before)
 	}
 	calls := 0
-	got, err := ConvertChunkWithOptions(chunk, nil, ConvertOptions{FrameItemResolver: func(source nbt.Compound, id string, blockItem bool) (string, bool) {
+	got, err := ConvertChunkWithOptions(testresources.BedrockToJavaChunk(), chunk, nil, ConvertOptions{FrameItemResolver: func(source nbt.Compound, id string, blockItem bool) (string, bool) {
 		calls++
 		return "minecraft:diamond_sword", false
 	}})
@@ -38,7 +39,7 @@ func TestFrameItemResolverIsOptIn(t *testing.T) {
 	if got.Entities[0]["Item"].(nbt.Compound)["id"] != "minecraft:diamond_sword" {
 		t.Fatal("resolver result lost")
 	}
-	after, err := ConvertChunk(chunk)
+	after, err := ConvertChunk(testresources.BedrockToJavaChunk(), chunk)
 	if err != nil || !reflect.DeepEqual(before, after) {
 		t.Fatal("preview changed source/default export")
 	}
@@ -89,11 +90,11 @@ func TestItemFrameDimensions(t *testing.T) {
 	var previousUUID any
 	for _, dimension := range []int32{0, 1} {
 		source.Dimension = dimension
-		chunk, err := ConvertChunk(source)
+		chunk, err := ConvertChunk(testresources.BedrockToJavaChunk(), source)
 		if err != nil {
 			t.Fatal(err)
 		}
-		single := ConvertSection(
+		single := ConvertSection(testresources.BedrockToJavaBlockEntities(),
 			source.Pos,
 			dimension,
 			section,
@@ -127,7 +128,7 @@ func TestItemFrameRuleError(t *testing.T) {
 func TestItemFrameRegistry(t *testing.T) {
 	// 单格公开入口也能通过两个 Bedrock id 找到同一个展示框规则。
 	for _, id := range []string{item_frame.ID, item_frame.GlowID} {
-		output, ok, err := ConvertBlockEntity(id, blockentities.Input{
+		output, ok, err := ConvertBlockEntity(testresources.BedrockToJavaBlockEntities(), id, blockentities.Input{
 			Base:        air,
 			SourceState: `minecraft:glow_frame ["facing_direction"=2]`,
 		})

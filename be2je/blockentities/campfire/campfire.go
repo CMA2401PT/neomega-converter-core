@@ -2,6 +2,7 @@
 package campfire
 
 import (
+	"neomega-converter-core/conversiondata"
 	"strconv"
 
 	"neomega-converter-core/be2je/blockentities"
@@ -15,7 +16,7 @@ const ID = "Campfire"
 // Java 营火的每个槽位烹饪总时长固定 600 tick。
 const cookingTotal = int32(600)
 
-func Convert(input blockentities.Input) (blockentities.Result, error) {
+func Convert(resources *conversiondata.BedrockToJavaItems, input blockentities.Input) (blockentities.Result, error) {
 	javaID := "minecraft:campfire"
 	if input.Base.ShortName() == "soul_campfire" {
 		javaID = "minecraft:soul_campfire"
@@ -26,7 +27,7 @@ func Convert(input blockentities.Input) (blockentities.Result, error) {
 	for i := 1; i <= 4; i++ {
 		suffix := strconv.Itoa(i)
 		if raw, ok := input.Source["Item"+suffix].(nbt.Compound); ok {
-			if converted := items.ConvertItemReported(raw, input.ReportItem); converted != nil {
+			if converted := items.ConvertItemReported(resources, raw, input.ReportItem); converted != nil {
 				converted["Slot"] = int8(i - 1)
 				list = append(list, converted)
 			}

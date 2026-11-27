@@ -1,6 +1,7 @@
 package flower_pot
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"neomega-blocks/ir"
@@ -50,7 +51,7 @@ func TestConvert(t *testing.T) {
 			if err := nbt.DecodeFromSNBT(test.snbt, &entity, nbt.OptDecodeFromSNBT{}); err != nil {
 				t.Fatal(err)
 			}
-			got, err := Convert(blockentities.Input{Base: "minecraft:flower_pot []", Source: entity})
+			got, err := Convert(testresources.BedrockToJavaBlocks(), testresources.Schema(), blockentities.Input{Base: "minecraft:flower_pot []", Source: entity})
 			if err != nil {
 				t.Fatal(err)
 			}

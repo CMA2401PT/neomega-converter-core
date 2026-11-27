@@ -3,6 +3,7 @@ package item_frame
 import (
 	"fmt"
 	"math"
+	"neomega-converter-core/conversiondata"
 
 	"neomega-converter-core/be2je/blockentities"
 	"neomega-converter-core/be2je/items"
@@ -16,7 +17,7 @@ const (
 	GlowID = "GlowItemFrame"
 )
 
-func Convert(input blockentities.Input) (blockentities.Result, error) {
+func Convert(resources *conversiondata.BedrockToJavaItems, input blockentities.Input) (blockentities.Result, error) {
 	// Java 展示框独立于方块存在，朝向必须从尚未转成空气的源状态读取。
 	var id string
 	switch input.SourceState.NameWithNameSpace() {
@@ -58,7 +59,7 @@ func Convert(input blockentities.Input) (blockentities.Result, error) {
 		"UUID":     uuid,
 	}
 	if item, ok := input.Source["Item"].(nbt.Compound); ok {
-		if converted := items.ConvertItemWithResolver(item, input.ReportItem, input.FrameItemResolver); converted != nil {
+		if converted := items.ConvertItemWithResolver(resources, item, input.ReportItem, input.FrameItemResolver); converted != nil {
 			delete(converted, "Slot")
 			entity["Item"] = converted
 			rotation, _ := input.Source["ItemRotation"].(float32)

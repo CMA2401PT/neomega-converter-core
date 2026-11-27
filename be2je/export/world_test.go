@@ -3,6 +3,7 @@ package export
 import (
 	"errors"
 	"io/fs"
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"celler"
@@ -10,7 +11,7 @@ import (
 	cellerjava "celler/java"
 	"celler/layer_storage"
 	"neomega-blocks/ir"
-	"neomega-converter-core"
+	converter "neomega-converter-core"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -79,7 +80,7 @@ func TestConvertWorld(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	report, err := ConvertWorld(source, target, ConvertOptions{})
+	report, err := ConvertWorld(testresources.BedrockToJavaChunk(), source, target, ConvertOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +112,7 @@ func TestConvertWorld(t *testing.T) {
 		t.Fatalf("unselected dimension: %v", err)
 	}
 	all := openJava(t)
-	report, err = ConvertWorld(source, all, ConvertOptions{Dimensions: []int32{0, 1, 2}})
+	report, err = ConvertWorld(testresources.BedrockToJavaChunk(), source, all, ConvertOptions{Dimensions: []int32{0, 1, 2}})
 	if err != nil || report.Chunks[1] != 1 || report.Chunks[2] != 1 || report.DroppedSections[1] != 2 {
 		t.Fatalf("all=%+v err=%v", report, err)
 	}
@@ -133,7 +134,7 @@ func TestConvertWorldStrict(t *testing.T) {
 	}
 	for _, strict := range []bool{false, true} {
 		target := openJava(t)
-		report, err := ConvertWorld(source, target, ConvertOptions{Strict: strict})
+		report, err := ConvertWorld(testresources.BedrockToJavaChunk(), source, target, ConvertOptions{Strict: strict})
 		if (err != nil) != strict || len(report.FailedChunks) != 1 || report.FailedChunks[0].Pos.X != 1 || report.FailedChunks[0].Err == nil {
 			t.Fatalf("strict=%v report=%+v err=%v", strict, report, err)
 		}
@@ -171,7 +172,7 @@ func TestConvertWorldSkipsUnfinished(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := openJava(t)
-	report, err := ConvertWorld(source, target, ConvertOptions{})
+	report, err := ConvertWorld(testresources.BedrockToJavaChunk(), source, target, ConvertOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +184,7 @@ func TestConvertWorldSkipsUnfinished(t *testing.T) {
 	}
 
 	all := openJava(t)
-	report, err = ConvertWorld(source, all, ConvertOptions{IncludeUnfinished: true})
+	report, err = ConvertWorld(testresources.BedrockToJavaChunk(), source, all, ConvertOptions{IncludeUnfinished: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +240,7 @@ func TestConvertWorldActors(t *testing.T) {
 	if err = source.DB.Put(digp, actorKey, nil); err != nil {
 		t.Fatal(err)
 	}
-	report, err := ConvertWorld(source, target, ConvertOptions{})
+	report, err := ConvertWorld(testresources.BedrockToJavaChunk(), source, target, ConvertOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +263,7 @@ func TestConvertWorldActorErrorKeepsTerrain(t *testing.T) {
 	if err := source.DB.Put(digp, []byte{1}, nil); err != nil {
 		t.Fatal(err)
 	}
-	report, err := ConvertWorld(source, target, ConvertOptions{})
+	report, err := ConvertWorld(testresources.BedrockToJavaChunk(), source, target, ConvertOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

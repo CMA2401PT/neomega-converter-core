@@ -2,14 +2,16 @@ package be2je
 
 import (
 	"errors"
+	"neomega-converter-core/conversiondata"
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"celler"
 	cellerbedrock "celler/bedrock"
 	"celler/layer_storage"
 	"neomega-blocks/ir"
-	converts "neomega-blocks/presets/block-converts/v1"
-	"neomega-converter-core"
+
+	converter "neomega-converter-core"
 	"neomega-converter-core/be2je/blockentities"
 	nbt "neomega-nbt/presets/v1"
 )
@@ -27,7 +29,7 @@ func TestUnknownBlockCounts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := ConvertChunk(source)
+	got, err := ConvertChunk(testresources.BedrockToJavaChunk(), source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +58,7 @@ func TestChunkDecodeFailures(t *testing.T) {
 	// section 无法解码会阻止转换，实体列表损坏只跳过实体规则。
 	broken := cellerbedrock.NewChunk(celler.ChunkPos{}, 0)
 	broken.Records[string([]byte{cellerbedrock.TagSubChunk, 0})] = []byte{255}
-	if _, err := ConvertChunk(broken); err == nil {
+	if _, err := ConvertChunk(testresources.BedrockToJavaChunk(), broken); err == nil {
 		t.Fatal("broken section accepted")
 	}
 	layers := [][]ir.IRBlock{airLayer(), airLayer()}
@@ -65,7 +67,7 @@ func TestChunkDecodeFailures(t *testing.T) {
 	source := fixtureChunk(t, layers, map[[3]uint8]string{{0, 1, 0}: `{id:"Bed",color:11b}`}, 0)
 	key := string([]byte{cellerbedrock.TagBlockEntities})
 	source.Records[key] = append(source.Records[key], 10)
-	got, err := ConvertChunk(source)
+	got, err := ConvertChunk(testresources.BedrockToJavaChunk(), source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +81,7 @@ func TestEntityRulesBeforeWater(t *testing.T) {
 	// 共用调色板条目的实体仍各自执行规则，规则输出的位置由区块入口统一填写。
 	const id = "TestEntity"
 	failure := errors.New("rule failed")
-	entityRules[id] = func(input blockentities.Input) (blockentities.Result, error) {
+	entityRules[id] = func(_ *conversiondata.BedrockToJavaBlockEntities, input blockentities.Input) (blockentities.Result, error) {
 		if _, wet := input.Base.States().Get("waterlogged"); wet {
 			t.Fatal("entity rule received water before conversion")
 		}
@@ -91,7 +93,7 @@ func TestEntityRulesBeforeWater(t *testing.T) {
 			BlockEntity: nbt.Compound{"id": "minecraft:test", "x": int32(99), "y": int32(99), "z": int32(99)},
 		}, nil
 	}
-	entityRules["TestFailure"] = func(input blockentities.Input) (blockentities.Result, error) {
+	entityRules["TestFailure"] = func(_ *conversiondata.BedrockToJavaBlockEntities, input blockentities.Input) (blockentities.Result, error) {
 		return blockentities.Result{State: "minecraft:gold_block []", BlockEntity: nbt.Compound{"id": "discard"}}, failure
 	}
 	t.Cleanup(func() { delete(entityRules, id); delete(entityRules, "TestFailure") })
@@ -110,7 +112,7 @@ func TestEntityRulesBeforeWater(t *testing.T) {
 	if err := source.SetBlockEntities(entities); err != nil {
 		t.Fatal(err)
 	}
-	got, err := ConvertChunk(source)
+	got, err := ConvertChunk(testresources.BedrockToJavaChunk(), source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,14 +173,14 @@ func TestInvalidEntities(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			got, err := ConvertChunk(source)
+			got, err := ConvertChunk(testresources.BedrockToJavaChunk(), source)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if len(got.Diagnostics) != 1 || got.Diagnostics[0].Kind != test.wantKind {
 				t.Fatalf("diagnostics: %+v", got.Diagnostics)
 			}
-			base, _ := converts.ConvertToJava(test.state)
+			base, _ := testresources.Bedrock2JavaBlockCvt().Convert(test.state)
 			assertBlock(t, got.Sections[0].Blocks.Get(layer_storage.At(0, 0, 0)), base)
 			assertBlock(t, got.Sections[0].Blocks.Get(layer_storage.At(0, 1, 0)), `minecraft:blue_bed ["facing"="north","occupied"="false","part"="foot"]`)
 		})

@@ -40,14 +40,6 @@ func BedrockDye(javaIndex int) int32 { return int32(15 - javaIndex) }
 // JavaDye 把 Bedrock 编号（0 黑，15 白）转成 Java 下标。
 func JavaDye(bedrockIndex int32) int { return 15 - int(bedrockIndex) }
 
-// ExtraBannerPatterns 是 pmmp 表里缺失的图案：Java 名 → Bedrock 代码。
-var ExtraBannerPatterns = map[string]string{
-	"minecraft:globe":  "glb",
-	"minecraft:piglin": "pig",
-	"minecraft:flow":   "flw",
-	"minecraft:guster": "gus",
-}
-
 // LootTableToBedrock 把 Java 资源位置换回 Bedrock 的 JSON 路径。
 func LootTableToBedrock(path string) string {
 	path = strings.TrimPrefix(path, "minecraft:")

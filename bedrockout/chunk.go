@@ -5,13 +5,14 @@ package bedrockout
 import (
 	cellerbedrock "celler/bedrock"
 	"celler/layer_storage"
-	"neomega-converter-core"
-	tables "neomega-converter-core/third_party"
+	converter "neomega-converter-core"
+	"neomega-converter-core/mapping/biomes"
+
 	nbt "neomega-nbt/presets/v1"
 )
 
 // EncodeChunk 把转换结果编码为独占的 Bedrock 原生记录，不访问数据库，可在独立任务中调用。
-func EncodeChunk(chunk *converter.BedrockChunk) (*cellerbedrock.EncodedChunk, error) {
+func EncodeChunk(table *biomes.Table, chunk *converter.BedrockChunk) (*cellerbedrock.EncodedChunk, error) {
 	target := cellerbedrock.NewChunk(chunk.Pos, chunk.Dimension)
 	for y, section := range chunk.Sections {
 		layers := make([]*cellerbedrock.Layer, len(section.Layers))
@@ -38,7 +39,7 @@ func EncodeChunk(chunk *converter.BedrockChunk) (*cellerbedrock.EncodedChunk, er
 			actors[index] = cellerbedrock.Actor{ID: actor.ID, NBT: nbt.Document{Value: actor.NBT}}
 		}
 	}
-	if biomes, ok := biomes3D(chunk); ok {
+	if biomes, ok := biomes3D(table, chunk); ok {
 		if err := target.SetBiomes3D(biomes); err != nil {
 			return nil, err
 		}
@@ -50,8 +51,8 @@ func EncodeChunk(chunk *converter.BedrockChunk) (*cellerbedrock.EncodedChunk, er
 }
 
 // WriteChunk 编码并替换一根 Bedrock 柱子，地形和实体在同一个批次中提交。
-func WriteChunk(world *cellerbedrock.World, chunk *converter.BedrockChunk) error {
-	encoded, err := EncodeChunk(chunk)
+func WriteChunk(table *biomes.Table, world *cellerbedrock.World, chunk *converter.BedrockChunk) error {
+	encoded, err := EncodeChunk(table, chunk)
 	if err != nil {
 		return err
 	}
@@ -60,7 +61,7 @@ func WriteChunk(world *cellerbedrock.World, chunk *converter.BedrockChunk) error
 
 // biomes3D 从每个 section 的 16³ 群系调色板拼出 Data3D。
 // Bedrock 的第一个群系 section 从维度最低段开始，缺失的段写 plains。
-func biomes3D(chunk *converter.BedrockChunk) (*cellerbedrock.Biomes3D, bool) {
+func biomes3D(table *biomes.Table, chunk *converter.BedrockChunk) (*cellerbedrock.Biomes3D, bool) {
 	if len(chunk.Sections) == 0 {
 		return nil, false
 	}
@@ -69,7 +70,7 @@ func biomes3D(chunk *converter.BedrockChunk) (*cellerbedrock.Biomes3D, bool) {
 	for y := low; y <= high; y++ {
 		section := chunk.Sections[y]
 		if section == nil || section.Biomes == nil {
-			out.Sections = append(out.Sections, cellerbedrock.BiomeSection{Values: plainsPalette()})
+			out.Sections = append(out.Sections, cellerbedrock.BiomeSection{Values: plainsPalette(table)})
 			continue
 		}
 		out.Sections = append(out.Sections, cellerbedrock.BiomeSection{Values: section.Biomes})
@@ -77,9 +78,9 @@ func biomes3D(chunk *converter.BedrockChunk) (*cellerbedrock.Biomes3D, bool) {
 	return out, true
 }
 
-func plainsPalette() *layer_storage.Palette[int32] {
+func plainsPalette(table *biomes.Table) *layer_storage.Palette[int32] {
 	id := int32(1)
-	if value, ok := tables.BedrockBiome("minecraft:plains"); ok {
+	if value, ok := table.BedrockBiome("minecraft:plains"); ok {
 		id = value
 	}
 	return layer_storage.MakePaletteStorage(id)
@@ -98,3 +99,6 @@ const (
 	sectionVersion = 9
 	chunkVersion   = 42
 )
+
+// BlockVersion 是当前 Bedrock 输出格式写入方块状态 NBT 的版本号。
+const BlockVersion int32 = 1<<24 | 21<<16 | 50<<8

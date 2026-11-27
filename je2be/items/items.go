@@ -4,30 +4,28 @@
 package items
 
 import (
+	"neomega-converter-core/bedrockout"
+	"neomega-converter-core/conversiondata"
 	"sort"
 	"strings"
 
 	"neomega-blocks/ir"
-	converts "neomega-blocks/presets/block-converts/v1"
-	java "neomega-blocks/presets/java/v1"
+
 	"neomega-converter-core/je2be/internal/textcomponent"
-	"neomega-converter-core/mapping"
-	tables "neomega-converter-core/third_party"
+	itemmap "neomega-converter-core/mapping/items"
+
 	nbt "neomega-nbt/presets/v1"
 )
 
-// 与 java 包写出的目标方块状态版本一致。
-const bedrockBlockVersion int32 = 1<<24 | 21<<16 | 50<<8
-
 // ConvertItem 转换一个 Java 物品。无法转换时返回 nil，并把物品 id 交给 report。
 // report 可以为 nil。
-func ConvertItem(src nbt.Compound, report func(name string)) nbt.Compound {
+func ConvertItem(resources *conversiondata.JavaToBedrockItems, src nbt.Compound, report func(name string)) nbt.Compound {
 	id, _ := src["id"].(string)
 	count, _ := number(src["count"])
 	if id == "" || count <= 0 {
 		return nil
 	}
-	bedrock, data, ok := tables.BedrockItem(id)
+	bedrock, data, ok := resources.Items.BedrockItem(id)
 	if !ok {
 		notify(report, id)
 		return nil
@@ -41,21 +39,21 @@ func ConvertItem(src nbt.Compound, report func(name string)) nbt.Compound {
 	}
 
 	// 方块物品带 Block，才能保留 Java 里已经确定的变体。
-	if _, ok := java.BlockProperties(id); ok {
-		if state, ok := converts.ConvertFromJava(ir.IRBlock(id + " []")); ok {
+	if _, ok := resources.Schema.BlockProperties(id); ok {
+		if state, ok := resources.Java2BedrockBlockCvt.Convert(ir.IRBlock(id + " []")); ok {
 			out["Block"] = nbt.Compound{
 				"name":    state.NameWithNameSpace(),
 				"states":  state.States().GoMap(),
-				"version": bedrockBlockVersion,
+				"version": bedrockout.BlockVersion,
 			}
 		}
 	}
 
 	components, _ := src["components"].(nbt.Compound)
-	if damage, ok := potionDamage(id, components); ok {
+	if damage, ok := potionDamage(resources.Items, id, components); ok {
 		out["Damage"] = damage
 	}
-	tag := convertComponents(id, components, report)
+	tag := convertComponents(resources, id, components, report)
 	if len(tag) > 0 {
 		out["tag"] = tag
 	}
@@ -65,7 +63,7 @@ func ConvertItem(src nbt.Compound, report func(name string)) nbt.Compound {
 	return out
 }
 
-func convertComponents(id string, components nbt.Compound, report func(string)) nbt.Compound {
+func convertComponents(resources *conversiondata.JavaToBedrockItems, id string, components nbt.Compound, report func(string)) nbt.Compound {
 	tag := nbt.Compound{}
 	if components == nil {
 		return tag
@@ -91,7 +89,7 @@ func convertComponents(id string, components nbt.Compound, report func(string)) 
 	}
 
 	for _, key := range []string{"minecraft:enchantments", "minecraft:stored_enchantments"} {
-		enchants := enchantments(components[key])
+		enchants := enchantments(resources.Items, components[key])
 		if len(enchants) > 0 {
 			tag["ench"] = enchants
 		}
@@ -110,7 +108,7 @@ func convertComponents(id string, components nbt.Compound, report func(string)) 
 	}
 
 	if raw, exists := components["minecraft:container"]; exists {
-		if items := container(raw, report); len(items) > 0 {
+		if items := container(resources, raw, report); len(items) > 0 {
 			tag["Items"] = items
 		}
 	}
@@ -120,7 +118,7 @@ func convertComponents(id string, components nbt.Compound, report func(string)) 
 }
 
 // potionDamage 把 Java 药水组件还原成 Bedrock 顶层的 Damage 编号。
-func potionDamage(id string, components nbt.Compound) (int16, bool) {
+func potionDamage(table *itemmap.Table, id string, components nbt.Compound) (int16, bool) {
 	raw, exists := components["minecraft:potion_contents"]
 	if !exists {
 		return 0, false
@@ -133,7 +131,7 @@ func potionDamage(id string, components nbt.Compound) (int16, bool) {
 	if !ok {
 		return 0, false
 	}
-	index, ok := mapping.PotionIndex(name)
+	index, ok := table.PotionIndex(name)
 	if !ok {
 		return 0, false
 	}
@@ -143,7 +141,7 @@ func potionDamage(id string, components nbt.Compound) (int16, bool) {
 	return int16(index), true
 }
 
-func enchantments(raw any) []nbt.Compound {
+func enchantments(table *itemmap.Table, raw any) []nbt.Compound {
 	compound, ok := raw.(nbt.Compound)
 	if !ok {
 		return nil
@@ -159,7 +157,7 @@ func enchantments(raw any) []nbt.Compound {
 	sort.Strings(names)
 	out := make([]nbt.Compound, 0, len(names))
 	for _, name := range names {
-		id, ok := mapping.EnchantmentID(name)
+		id, ok := table.EnchantmentID(name)
 		if !ok {
 			continue
 		}
@@ -188,7 +186,7 @@ func lore(raw any) []string {
 	return lines
 }
 
-func container(raw any, report func(string)) []nbt.Compound {
+func container(resources *conversiondata.JavaToBedrockItems, raw any, report func(string)) []nbt.Compound {
 	list, ok := nbt.Compounds(raw)
 	if !ok {
 		return nil
@@ -200,7 +198,7 @@ func container(raw any, report func(string)) []nbt.Compound {
 		if !ok {
 			continue
 		}
-		converted := ConvertItem(item, report)
+		converted := ConvertItem(resources, item, report)
 		if converted == nil {
 			continue
 		}

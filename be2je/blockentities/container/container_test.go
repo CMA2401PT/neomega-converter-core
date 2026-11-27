@@ -1,6 +1,7 @@
 package container
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
@@ -21,7 +22,7 @@ func TestCommon(t *testing.T) {
 			"LootTableSeed": int64(7),
 		},
 	}
-	entity, err := Common(input, "minecraft:barrel")
+	entity, err := Common(testresources.BedrockToJavaItems(), input, "minecraft:barrel")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +42,7 @@ func TestCommon(t *testing.T) {
 }
 
 func TestCommonMissingItems(t *testing.T) {
-	entity, err := Common(blockentities.Input{Base: "minecraft:barrel []"}, "minecraft:barrel")
+	entity, err := Common(testresources.BedrockToJavaItems(), blockentities.Input{Base: "minecraft:barrel []"}, "minecraft:barrel")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +52,7 @@ func TestCommonMissingItems(t *testing.T) {
 }
 
 func TestCommonRejectsBadItems(t *testing.T) {
-	if _, err := Common(blockentities.Input{Source: nbt.Compound{"Items": "nope"}}, "minecraft:barrel"); err == nil {
+	if _, err := Common(testresources.BedrockToJavaItems(), blockentities.Input{Source: nbt.Compound{"Items": "nope"}}, "minecraft:barrel"); err == nil {
 		t.Fatal("expected an error")
 	}
 }
@@ -70,7 +71,7 @@ func TestLootPath(t *testing.T) {
 }
 
 func TestConvertKeepsState(t *testing.T) {
-	got, err := Convert("minecraft:hopper")(blockentities.Input{
+	got, err := Convert("minecraft:hopper")(testresources.BedrockToJavaItems(), blockentities.Input{
 		Base:   `minecraft:hopper ["enabled"="true","facing"="down"]`,
 		Source: nbt.Compound{},
 	})
@@ -87,7 +88,7 @@ func TestConvertKeepsState(t *testing.T) {
 
 func TestCommonReportsUnknownItem(t *testing.T) {
 	var reported []string
-	_, err := Common(blockentities.Input{
+	_, err := Common(testresources.BedrockToJavaItems(), blockentities.Input{
 		Source: nbt.Compound{"Items": []nbt.Compound{
 			{"Name": "minecraft:not_a_real_item", "Count": int8(1)},
 			{"Name": "minecraft:oak_log", "Count": int8(1)},

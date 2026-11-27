@@ -9,8 +9,7 @@ import (
 )
 
 func TestConvert(t *testing.T) {
-	got, err := Convert(blockentities.Input{
-		Base: "minecraft:mob_spawner []",
+	got, err := Convert(blockentities.Input{Base: "minecraft:mob_spawner []",
 		Source: nbt.Compound{
 			"Delay": int16(20), "SpawnCount": int32(4), "MaxNearbyEntities": int16(6),
 			"EntityIdentifier": "minecraft:zombie",

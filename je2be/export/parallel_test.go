@@ -3,6 +3,7 @@ package export
 import (
 	"errors"
 	"io/fs"
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"celler"
@@ -33,7 +34,7 @@ func TestParallelStrictFailureCommitsOnlyEarlierChunks(t *testing.T) {
 	}
 	for _, strict := range []bool{false, true} {
 		target := openBedrock(t)
-		report, err := ConvertWorld(source, target, ConvertOptions{Strict: strict, Workers: 4, NewWorld: true})
+		report, err := ConvertWorld(testresources.JavaToBedrockChunk(), source, target, ConvertOptions{Strict: strict, Workers: 4, NewWorld: true})
 		if (err != nil) != strict || len(report.FailedChunks) != 1 || report.FailedChunks[0].Pos.X != 1 {
 			t.Fatal(report, err)
 		}
@@ -71,7 +72,7 @@ func TestFailedBatchIsNotCounted(t *testing.T) {
 	if err := target.Close(); err != nil {
 		t.Fatal(err)
 	}
-	report, err := ConvertWorld(source, target, ConvertOptions{Workers: 4, NewWorld: true})
+	report, err := ConvertWorld(testresources.JavaToBedrockChunk(), source, target, ConvertOptions{Workers: 4, NewWorld: true})
 	if !errors.Is(err, fs.ErrClosed) || report.Chunks[0] != 0 || report.Entities != 0 {
 		t.Fatal(report, err)
 	}

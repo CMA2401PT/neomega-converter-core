@@ -31,7 +31,7 @@ Bedrock 物品堆叠是一个 Compound，Java 1.21.4 用 `{id, count, components
 
 1. 方块物品先走 `neomega-blocks` 的 data value / `Block` 转换，保持和方块表一致；
 2. 药水箭（`arrow` 且 `Damage > 0`）特殊处理；
-3. 其余查 `third_party` 的物品表；旧名 `scute`、`record_*` 先归一；
+3. 其余查 应用的物品表；旧名 `scute`、`record_*` 先归一；
 4. 药水、成书等仍按已知类型兜底。
 
 ## 失败

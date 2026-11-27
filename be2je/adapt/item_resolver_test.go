@@ -1,6 +1,7 @@
 package adapt
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"celler"
@@ -17,12 +18,12 @@ func TestFrameItemResolverIsForwarded(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := memoryRead(map[celler.ChunkPos]*cellerbedrock.Chunk{pos: raw})
-	source := NewConverted(read, Options{FrameItemResolver: func(nbt.Compound, string, bool) (string, bool) { return "minecraft:stone", true }})
+	source := NewConverted(testresources.BedrockToJavaChunk(), read, Options{FrameItemResolver: func(nbt.Compound, string, bool) (string, bool) { return "minecraft:stone", true }})
 	got := getChunk(t, source, pos)
 	if len(got.Entities) != 1 || len(got.Diagnostics) != 0 || got.Entities[0]["Item"].(nbt.Compound)["id"] != "minecraft:stone" {
 		t.Fatalf("resolver not forwarded: %+v", got)
 	}
-	legacy := getChunk(t, NewConverted(read, Options{}), pos)
+	legacy := getChunk(t, NewConverted(testresources.BedrockToJavaChunk(), read, Options{}), pos)
 	if len(legacy.Entities) != 1 || legacy.Entities[0]["Item"] != nil || len(legacy.Diagnostics) != 1 {
 		t.Fatalf("legacy behavior changed: %+v", legacy)
 	}

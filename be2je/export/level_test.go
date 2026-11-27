@@ -1,6 +1,7 @@
 package export
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
@@ -18,7 +19,7 @@ func TestConvertLevel(t *testing.T) {
 		"rainLevel": float32(0.5), "lightningLevel": float32(0), "rainTime": int32(100), "lightningTime": int32(200),
 		"keepinventory": int8(1), "randomtickspeed": int32(5),
 	}}}
-	document, report := ConvertLevel(level)
+	document, report := ConvertLevel(testresources.BedrockToJavaBlocks(), testresources.Biomes(), level)
 	if len(report.DefaultedFields) != 0 {
 		t.Fatalf("report=%v", report)
 	}
@@ -75,7 +76,7 @@ func TestConvertLevel(t *testing.T) {
 }
 
 func TestConvertLevelDefaults(t *testing.T) {
-	document, report := ConvertLevel(cellerbedrock.Level{NBT: nbt.Document{Value: nbt.Compound{"SpawnX": "bad"}}})
+	document, report := ConvertLevel(testresources.BedrockToJavaBlocks(), testresources.Biomes(), cellerbedrock.Level{NBT: nbt.Document{Value: nbt.Compound{"SpawnX": "bad"}}})
 	wantFields := []string{
 		"LevelName", "SpawnX", "SpawnY", "SpawnZ", "SpawnRotation", "RandomSeed", "GameType",
 		"Difficulty", "Time", "currentTick", "commandsAllowed", "LastPlayed", "rainTime", "lightningTime",
@@ -96,7 +97,7 @@ func TestConvertLevelDefaults(t *testing.T) {
 
 func TestConvertLevelFlat(t *testing.T) {
 	layers := `{"biome_id":1,"block_layers":[{"block_name":"minecraft:bedrock","count":1},{"block_name":"stone","count":2}]}`
-	document, _ := ConvertLevel(cellerbedrock.Level{NBT: nbt.Document{Value: nbt.Compound{
+	document, _ := ConvertLevel(testresources.BedrockToJavaBlocks(), testresources.Biomes(), cellerbedrock.Level{NBT: nbt.Document{Value: nbt.Compound{
 		"Generator": int32(2), "FlatWorldLayers": layers,
 	}}})
 	data := document.Value["Data"].(nbt.Compound)

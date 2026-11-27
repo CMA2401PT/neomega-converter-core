@@ -1,6 +1,7 @@
 package items
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
@@ -159,7 +160,7 @@ func TestConvertItem(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			src := decode(t, test.src)
-			got := ConvertItem(src)
+			got := ConvertItem(testresources.BedrockToJavaItems(), src)
 			if test.want == "" {
 				if got != nil {
 					t.Fatalf("expected skipped item, got %v", got)
@@ -188,7 +189,7 @@ func TestConvertItem(t *testing.T) {
 
 func TestItemBlockAuxState(t *testing.T) {
 	// 物品 ID 不体现原木朝向，直接检查状态以区分 aux 转换与名称回退。
-	got, ok := itemBlock(nbt.Compound{}, "minecraft:birch_log", 2)
+	got, ok := itemBlock(testresources.BedrockToJavaItems(), nbt.Compound{}, "minecraft:birch_log", 2)
 	want := ir.IRBlock(`minecraft:birch_log ["axis"="z"]`).Tidy()
 	if !ok || got != want {
 		t.Fatalf("got %s (%t), want %s", got, ok, want)
@@ -199,7 +200,7 @@ func TestBookMultiline(t *testing.T) {
 	text := "§a首行\n第二行\n第三行\n第四行\n第五行\n"
 	for _, name := range []string{"written_book", "writable_book"} {
 		t.Run(name, func(t *testing.T) {
-			got := ConvertItem(nbt.Compound{
+			got := ConvertItem(testresources.BedrockToJavaItems(), nbt.Compound{
 				"Name": "minecraft:" + name, "Count": int8(1),
 				"tag": nbt.Compound{"pages": []nbt.Compound{{"text": text}}},
 			})
@@ -243,20 +244,20 @@ func snbt(t *testing.T, value nbt.Compound) string {
 func TestConvertItemReported(t *testing.T) {
 	var reported []string
 	report := func(name string) { reported = append(reported, name) }
-	if got := ConvertItemReported(nbt.Compound{"Name": "minecraft:not_a_real_item", "Count": int8(1)}, report); got != nil {
+	if got := ConvertItemReported(testresources.BedrockToJavaItems(), nbt.Compound{"Name": "minecraft:not_a_real_item", "Count": int8(1)}, report); got != nil {
 		t.Fatalf("unknown item converted: %v", got)
 	}
-	if got := ConvertItemReported(nbt.Compound{"Name": "minecraft:potion", "Count": int8(1), "Damage": int16(99)}, report); got != nil {
+	if got := ConvertItemReported(testresources.BedrockToJavaItems(), nbt.Compound{"Name": "minecraft:potion", "Count": int8(1), "Damage": int16(99)}, report); got != nil {
 		t.Fatalf("bad potion converted: %v", got)
 	}
 	// 空气、空名字和非正数量不是“转换失败”，不应上报。
-	if got := ConvertItemReported(nbt.Compound{"Name": "minecraft:air", "Count": int8(1)}, report); got != nil {
+	if got := ConvertItemReported(testresources.BedrockToJavaItems(), nbt.Compound{"Name": "minecraft:air", "Count": int8(1)}, report); got != nil {
 		t.Fatal("air converted")
 	}
-	if got := ConvertItemReported(nbt.Compound{"Name": "minecraft:oak_log", "Count": int8(0)}, report); got != nil {
+	if got := ConvertItemReported(testresources.BedrockToJavaItems(), nbt.Compound{"Name": "minecraft:oak_log", "Count": int8(0)}, report); got != nil {
 		t.Fatal("empty stack converted")
 	}
-	if got := ConvertItemReported(nbt.Compound{"Name": "minecraft:oak_log", "Count": int8(1)}, report); got == nil {
+	if got := ConvertItemReported(testresources.BedrockToJavaItems(), nbt.Compound{"Name": "minecraft:oak_log", "Count": int8(1)}, report); got == nil {
 		t.Fatal("valid item skipped")
 	}
 	want := []string{"minecraft:not_a_real_item", "minecraft:potion"}

@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"maps"
+	"neomega-converter-core/mapping/biomes"
 	"os"
 	"path/filepath"
 	"slices"
@@ -269,7 +270,7 @@ func convertMCStructure(j *job) error {
 			return nil
 		},
 		func(ctx context.Context, current bucketTask) ([]*bedrock.EncodedChunk, error) {
-			return sink.encodeBedrockBucket(ctx, current.pos, sink.buckets[current.pos], current.firstActorID, blocks, layerStride)
+			return sink.encodeBedrockBucket(j.resources.Biomes, ctx, current.pos, sink.buckets[current.pos], current.firstActorID, blocks, layerStride)
 		},
 		func(chunks []*bedrock.EncodedChunk) error {
 			for _, chunk := range chunks {
@@ -318,7 +319,7 @@ type bucketTask struct {
 
 // encodeBedrockBucket 独立展开一个片区的双层方块，编码完成后交付原生数据库记录。
 // actorID 是本片区预分配的首个实体编号，任务之间无需共享可变计数器。
-func (sink *blockSpool) encodeBedrockBucket(
+func (sink *blockSpool) encodeBedrockBucket(table *biomes.Table,
 	ctx context.Context,
 	pos bucketPos,
 	b *bucket,
@@ -374,7 +375,7 @@ func (sink *blockSpool) encodeBedrockBucket(
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		encoded, err := bedrockout.EncodeChunk(chunk)
+		encoded, err := bedrockout.EncodeChunk(table, chunk)
 		if err != nil {
 			return nil, err
 		}

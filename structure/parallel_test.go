@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"neomega-converter-core/internal/testresources"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -37,11 +38,11 @@ func TestParallelWorldMatchesSerialAndCancels(t *testing.T) {
 		"blocks": blocks, "entities": entities,
 	}, nbt.EncodingBigEndian)
 	output := t.TempDir()
-	serial, err := ConvertFile(context.Background(), file, filepath.Join(output, "serial"), Options{Workers: 1})
+	serial, err := ConvertFile(context.Background(), testresources.Structure(), file, filepath.Join(output, "serial"), Options{Workers: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	parallel, err := ConvertFile(context.Background(), file, filepath.Join(output, "parallel"), Options{Workers: 4})
+	parallel, err := ConvertFile(context.Background(), testresources.Structure(), file, filepath.Join(output, "parallel"), Options{Workers: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +96,7 @@ func TestParallelWorldMatchesSerialAndCancels(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	cancelled := filepath.Join(output, "cancelled")
-	_, err = ConvertFile(ctx, file, cancelled, Options{Workers: 4, Progress: func(p Progress) {
+	_, err = ConvertFile(ctx, testresources.Structure(), file, cancelled, Options{Workers: 4, Progress: func(p Progress) {
 		if p.Stage == "writing" && p.Completed == 0 {
 			cancel()
 		}
@@ -147,7 +148,7 @@ func TestParallelMCStructurePreservesLayersAndActors(t *testing.T) {
 	output := t.TempDir()
 	var worlds [2]*bedrock.World
 	for i, workers := range []int{1, 4} {
-		result, err := ConvertFile(context.Background(), file, filepath.Join(output, strconv.Itoa(workers)), Options{Workers: workers})
+		result, err := ConvertFile(context.Background(), testresources.Structure(), file, filepath.Join(output, strconv.Itoa(workers)), Options{Workers: workers})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -215,7 +216,7 @@ func TestParallelMCStructurePreservesLayersAndActors(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	cancelled := filepath.Join(output, "cancelled")
-	_, err := ConvertFile(ctx, file, cancelled, Options{Workers: 4, Progress: func(p Progress) {
+	_, err := ConvertFile(ctx, testresources.Structure(), file, cancelled, Options{Workers: 4, Progress: func(p Progress) {
 		if p.Stage == "writing" {
 			cancel()
 		}

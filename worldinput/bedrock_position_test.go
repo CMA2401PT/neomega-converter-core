@@ -39,7 +39,7 @@ func TestBedrockAutomaticSpawnHeight(t *testing.T) {
 		t.Fatal(err)
 	}
 	for dimension := 0; dimension < 3; dimension++ {
-		source, err := Open(context.Background(), Options{Path: path, Dimension: strconv.Itoa(dimension)})
+		source, err := Open(context.Background(), nil, nil, Options{Path: path, Dimension: strconv.Itoa(dimension)})
 		if err != nil {
 			t.Fatal(err)
 		}

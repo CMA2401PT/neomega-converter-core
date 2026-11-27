@@ -1,6 +1,7 @@
 package item_frame
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
@@ -20,7 +21,7 @@ func TestFrameKinds(t *testing.T) {
 		{`minecraft:frame ["facing_direction"=3]`, "minecraft:item_frame"},
 		{`minecraft:glow_frame ["facing_direction"=3]`, "minecraft:glow_item_frame"},
 	} {
-		output, err := Convert(blockentities.Input{
+		output, err := Convert(testresources.BedrockToJavaItems(), blockentities.Input{
 			Base:        "minecraft:air []",
 			Source:      nbt.Compound{"id": "ItemFrame"},
 			SourceState: test.source,
@@ -80,7 +81,7 @@ func TestFrameItem(t *testing.T) {
 			if test.drop != nil {
 				source["ItemDropChance"] = test.drop
 			}
-			output, err := Convert(blockentities.Input{
+			output, err := Convert(testresources.BedrockToJavaItems(), blockentities.Input{
 				Source:      source,
 				SourceState: `minecraft:frame ["facing_direction"=2]`,
 			})
@@ -121,7 +122,7 @@ func TestFrameFacingPositions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		output, err := Convert(blockentities.Input{
+		output, err := Convert(testresources.BedrockToJavaItems(), blockentities.Input{
 			SourceState: state,
 			WorldPos:    celler.BlockPos{X: -31, Y: -17, Z: 49},
 		})
@@ -140,16 +141,16 @@ func TestFrameUUID(t *testing.T) {
 		SourceState: `minecraft:frame ["facing_direction"=2]`,
 		WorldPos:    celler.BlockPos{X: -30000000, Y: -64, Z: 30000000},
 	}
-	first, err := Convert(input)
+	first, err := Convert(nil, input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	repeated, err := Convert(input)
+	repeated, err := Convert(nil, input)
 	if err != nil || !reflect.DeepEqual(first.Entity["UUID"], repeated.Entity["UUID"]) {
 		t.Fatalf("UUID not stable: %+v / %+v, %v", first, repeated, err)
 	}
 	input.Dimension = 1
-	otherDimension, err := Convert(input)
+	otherDimension, err := Convert(nil, input)
 	if err != nil || reflect.DeepEqual(first.Entity["UUID"], otherDimension.Entity["UUID"]) {
 		t.Fatalf("UUID collision across dimensions: %+v / %+v, %v", first, otherDimension, err)
 	}
@@ -160,7 +161,7 @@ func TestFrameUUID(t *testing.T) {
 		{X: -30000000, Y: -64, Z: 29999999},
 	} {
 		input.WorldPos = pos
-		other, err := Convert(input)
+		other, err := Convert(nil, input)
 		if err != nil || reflect.DeepEqual(first.Entity["UUID"], other.Entity["UUID"]) {
 			t.Fatalf("UUID collision at %v: %+v, %v", pos, other, err)
 		}
@@ -175,7 +176,7 @@ func TestInvalidFrameSource(t *testing.T) {
 		`minecraft:frame ["facing_direction"=-1]`,
 		`minecraft:glow_frame ["facing_direction"=6]`,
 	} {
-		output, err := Convert(blockentities.Input{SourceState: source})
+		output, err := Convert(testresources.BedrockToJavaItems(), blockentities.Input{SourceState: source})
 		if err == nil || !reflect.DeepEqual(output, blockentities.Result{}) {
 			t.Fatalf("invalid source %s: %+v, %v", source, output, err)
 		}

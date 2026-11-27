@@ -4,14 +4,16 @@ import (
 	cellerbedrock "celler/bedrock"
 	"celler/layer_storage"
 	"neomega-blocks/ir"
-	"neomega-converter-core"
+	converter "neomega-converter-core"
+	"neomega-converter-core/bedrockout"
+	"neomega-converter-core/conversiondata"
 	javaitems "neomega-converter-core/je2be/items"
 	nbt "neomega-nbt/presets/v1"
 )
 
 // placeItemFrame 把 Java 的展示框实体写回 Bedrock 的 frame 方块和方块实体。
 // 返回 true 表示这条实体已处理（包括因位置不合法而跳过的情况）。
-func placeItemFrame(result *converter.BedrockChunk, source nbt.Compound, report func(string)) bool {
+func placeItemFrame(resources *conversiondata.JavaToBedrockItems, result *converter.BedrockChunk, source nbt.Compound, report func(string)) bool {
 	pos, ok := framePosition(source)
 	if !ok {
 		return true
@@ -35,7 +37,7 @@ func placeItemFrame(result *converter.BedrockChunk, source nbt.Compound, report 
 	mapBit := int8(0)
 	var item nbt.Compound
 	if raw, ok := source["Item"].(nbt.Compound); ok {
-		item = javaitems.ConvertItem(raw, report)
+		item = javaitems.ConvertItem(resources, raw, report)
 		if item != nil {
 			delete(item, "Slot")
 			if item["Name"] == "minecraft:filled_map" {
@@ -56,7 +58,7 @@ func placeItemFrame(result *converter.BedrockChunk, source nbt.Compound, report 
 	if err != nil {
 		return true
 	}
-	block := cellerbedrock.Block{State: state.Tidy(), Version: bedrockBlockVersion}
+	block := cellerbedrock.Block{State: state.Tidy(), Version: bedrockout.BlockVersion}
 	section.Layers[0].Set(local, block)
 	entity := nbt.Compound{
 		"id": entityID, "isMovable": int8(1),

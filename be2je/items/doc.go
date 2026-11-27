@@ -2,10 +2,10 @@
 //
 // ConvertItem 先用方块表解释块物品：带 Block compound 时用它，其次按名称和顶层
 // Damage 查 legacy data value，最后只用名称，用转出的 Java 方块名作为物品 ID。
-// 非方块物品通过 third_party 的物品表解析；旧版改名（scute、record_*）先归一。
+// 非方块物品通过 调用方传入的物品表解析；旧版改名（scute、record_*）先归一。
 // 调用方把返回 nil 的条目从输出列表中省略，避免留下缺少内容的物品。
 //
-// 药水种类和附魔名称使用内嵌顺序表，把 Bedrock 编号对应到 Java 名称。
+// 药水种类和附魔名称使用同一物品表中的编号顺序，把 Bedrock 编号对应到 Java 名称。
 // 药水的顶层 Damage 是种类编号，不是耐久；药水箭使用编号减一查表。
 // 越界编号和 Java 无对应效果的 decay 会使整个物品被跳过。
 //
@@ -18,6 +18,6 @@
 // 十六进制颜色码和字体切换尚未处理。
 // 书页保留完整换行，告示牌的四行限制由告示牌规则处理。
 //
-// 物品表由 third_party 从 GeyserMC/mappings 生成并内嵌，来源、版本与复现方式
-// 见 third_party/README.md。表里没有的名字仍然跳过，不会原样透传到 Java。
+// 应用使用 resourcegen/items 从 GeyserMC/mappings 生成物品表，来源、版本与复现方式
+// 见 resourcegen/README.md。表里没有的名字仍然跳过，不会原样透传到 Java。
 package items

@@ -8,7 +8,7 @@ Java 把旗帜底色放在方块名里，Bedrock 存在实体 NBT 的 `Base`；�
 | 字段 | 转换 |
 |---|---|
 | 方块名 `<color>_banner` | `Base = 15 - javaDyeIndex` |
-| `patterns[].pattern` | `Patterns[].Pattern`，经 `third_party`/`mapping` 查代码 |
+| `patterns[].pattern` | `Patterns[].Pattern`，经 应用的旗帜图案表查代码 |
 | `patterns[].color` | `Patterns[].Color`，同样取反的染料编号 |
 
 Bedrock 的 `Base` 和图案 `Color` 都是 0 黑、15 白；Java 染料下标是 0 白、15 黑，

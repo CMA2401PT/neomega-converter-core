@@ -1,6 +1,7 @@
 package chest
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"celler"
@@ -9,7 +10,7 @@ import (
 )
 
 func TestConvert(t *testing.T) {
-	got, err := Convert(blockentities.Input{
+	got, err := Convert(testresources.JavaToBedrockItems(), blockentities.Input{
 		SourceState: `minecraft:chest ["facing"="north","type"="left","waterlogged"="false"]`,
 		Base:        `minecraft:chest []`,
 		WorldPos:    celler.BlockPos{X: 10, Y: 64, Z: 20},
@@ -38,7 +39,7 @@ func TestConvert(t *testing.T) {
 }
 
 func TestConvertSingle(t *testing.T) {
-	got, err := Convert(blockentities.Input{
+	got, err := Convert(testresources.JavaToBedrockItems(), blockentities.Input{
 		SourceState: `minecraft:trapped_chest ["facing"="north","type"="single","waterlogged"="false"]`,
 		Base:        `minecraft:trapped_chest []`,
 		WorldPos:    celler.BlockPos{},

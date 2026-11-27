@@ -2,7 +2,7 @@ package structure
 
 import (
 	"fmt"
-	converts "neomega-blocks/presets/block-converts/v1"
+
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -99,7 +99,7 @@ func convertSchematic(j *job) error {
 		key := id<<4 | uint16(metaValue)
 		paletteIndex, found := mapping[key]
 		if !found {
-			block, ok := converts.SchematicToJava(id, uint16(metaValue))
+			block, ok := j.resources.SchematicJava.SchematicToJava(id, uint16(metaValue))
 			if !ok {
 				return fmt.Errorf("schematic: unknown block %d:%d", id, metaValue)
 			}

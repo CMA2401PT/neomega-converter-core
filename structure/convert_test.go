@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"neomega-converter-core/internal/testresources"
 	"os"
 	"path/filepath"
 	"testing"
@@ -41,7 +42,7 @@ func TestStreamSchemArrayBeforeMetadataAndExtendedHeight(t *testing.T) {
 	if err = os.WriteFile(file, data, 0644); err != nil {
 		t.Fatal(err)
 	}
-	result, err := ConvertFile(context.Background(), file, "")
+	result, err := ConvertFile(context.Background(), testresources.Structure(), file, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func TestStreamSchemArrayBeforeMetadataAndExtendedHeight(t *testing.T) {
 		t.Fatal("Int List 类型丢失", tiles[0].NBT)
 	}
 	// 已有结果不可因再次转换被覆盖。
-	if _, err = ConvertFile(context.Background(), file, ""); err == nil {
+	if _, err = ConvertFile(context.Background(), testresources.Structure(), file, ""); err == nil {
 		t.Fatal("existing world overwritten")
 	}
 }
@@ -91,7 +92,7 @@ func TestStreamNativeNBTAndLegacy(t *testing.T) {
 				root = map[string]any{"Width": int16(17), "Height": int16(1), "Length": int16(1), "Materials": "Alpha", "Blocks": nbt.Array(blocks), "Data": nbt.Array(make([]byte, 17))}
 			}
 			file := writeNBT(t, "sample."+kind, root, nbt.EncodingBigEndian)
-			result, err := ConvertFile(context.Background(), file, "")
+			result, err := ConvertFile(context.Background(), testresources.Structure(), file, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -118,7 +119,7 @@ func TestStreamMCStructureKeepsBothLayers(t *testing.T) {
 			{"name": "minecraft:water", "states": nbt.Compound{"liquid_depth": int32(0)}, "version": int32(18168865)},
 		}}}}}
 	file := writeNBT(t, "water.mcstructure", root, nbt.EncodingLittleEndian)
-	result, err := ConvertFile(context.Background(), file, "")
+	result, err := ConvertFile(context.Background(), testresources.Structure(), file, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +149,7 @@ func TestStreamFailureLeavesNoWorld(t *testing.T) {
 	if err := os.WriteFile(path, []byte{10, 0, 0, 7}, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ConvertFile(context.Background(), path, ""); err == nil {
+	if _, err := ConvertFile(context.Background(), testresources.Structure(), path, ""); err == nil {
 		t.Fatal("truncated input accepted")
 	}
 	if _, err := os.Stat(WorldDirectory(path)); !os.IsNotExist(err) {
@@ -158,7 +159,7 @@ func TestStreamFailureLeavesNoWorld(t *testing.T) {
 	cancel()
 	// 有效文件仍须传播取消，不能发布输出目录。
 	file := writeNBT(t, "cancel.schem", map[string]any{"Version": int32(2), "Width": int16(1), "Height": int16(1), "Length": int16(1), "Palette": map[string]any{"minecraft:stone": int32(0)}, "BlockData": nbt.Array([]byte{0})}, nbt.EncodingBigEndian)
-	if _, err := ConvertFile(ctx, file, ""); !errors.Is(err, context.Canceled) {
+	if _, err := ConvertFile(ctx, testresources.Structure(), file, ""); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }
@@ -168,7 +169,7 @@ func TestStreamSchemV3VarintCrossesBuffer(t *testing.T) {
 	data = append(data, 0xac, 0x02)
 	root := map[string]any{"Schematic": map[string]any{"Version": int32(3), "Width": int16(256), "Height": int16(1), "Length": int16(256), "Blocks": map[string]any{"Palette": map[string]any{"minecraft:air": int32(0), "minecraft:stone": int32(300)}, "Data": nbt.Array(data)}}}
 	file := writeNBT(t, "wide.schem", root, nbt.EncodingBigEndian)
-	result, err := ConvertFile(context.Background(), file, "")
+	result, err := ConvertFile(context.Background(), testresources.Structure(), file, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +187,7 @@ func TestStreamLitematicNegativeSizeAndCrossWord(t *testing.T) {
 		"TileEntities": []nbt.Compound{{"x": int32(21), "y": int32(0), "z": int32(0), "id": "minecraft:chest"}},
 	}}}
 	file := writeNBT(t, "cross.litematic", root, nbt.EncodingBigEndian)
-	result, err := ConvertFile(context.Background(), file, "")
+	result, err := ConvertFile(context.Background(), testresources.Structure(), file, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +229,7 @@ func TestStreamingSequenceDoesNotRetainArray(t *testing.T) {
 func TestSchematicSpongeTileWrapper(t *testing.T) {
 	root := map[string]any{"Width": int16(1), "Height": int16(1), "Length": int16(1), "Blocks": nbt.Array([]byte{23}), "Data": nbt.Array([]byte{2}), "TileEntities": []nbt.Compound{{"Id": "minecraft:dispenser", "Pos": nbt.Array([]int32{0, 0, 0}), "CustomName": "kept"}}}
 	file := writeNBT(t, "mixed.schematic", root, nbt.EncodingBigEndian)
-	result, err := ConvertFile(context.Background(), file, "")
+	result, err := ConvertFile(context.Background(), testresources.Structure(), file, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +251,7 @@ func TestSchematicAddBlocksKeepsLowByte(t *testing.T) {
 		"Width": int16(3), "Height": int16(1), "Length": int16(1), "Materials": "Alpha",
 		"Blocks": nbt.Array([]byte{1, 1, 1}), "Data": nbt.Array([]byte{0, 0, 0}), "AddBlocks": nbt.Array([]byte{0, 0}),
 	}
-	result, err := ConvertFile(context.Background(), writeNBT(t, "high.schematic", root, nbt.EncodingBigEndian), "")
+	result, err := ConvertFile(context.Background(), testresources.Structure(), writeNBT(t, "high.schematic", root, nbt.EncodingBigEndian), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +267,7 @@ func TestLitematicOverlapClearsBlocksAndTiles(t *testing.T) {
 		return map[string]any{"Position": map[string]int32{"x": 0, "y": 0, "z": 0}, "Size": map[string]int32{"x": 2, "y": 1, "z": 1}, "BlockStatePalette": []nbt.Compound{{"Name": state}}, "BlockStates": nbt.Array([]int64{0}), "TileEntities": tiles}
 	}
 	root := map[string]any{"Version": int32(6), "Regions": map[string]any{"a": region("minecraft:chest", []nbt.Compound{{"x": int32(0), "y": int32(0), "z": int32(0), "id": "minecraft:chest"}}), "b": region("minecraft:air", nil)}}
-	result, err := ConvertFile(context.Background(), writeNBT(t, "overlap.litematic", root, nbt.EncodingBigEndian), "")
+	result, err := ConvertFile(context.Background(), testresources.Structure(), writeNBT(t, "overlap.litematic", root, nbt.EncodingBigEndian), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +296,7 @@ func TestGzipChecksumFailureLeavesNoWorld(t *testing.T) {
 	if err = os.WriteFile(file, data, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = ConvertFile(context.Background(), file, ""); !errors.Is(err, gzip.ErrChecksum) {
+	if _, err = ConvertFile(context.Background(), testresources.Structure(), file, ""); !errors.Is(err, gzip.ErrChecksum) {
 		t.Fatal(err)
 	}
 	if _, err = os.Stat(WorldDirectory(file)); !os.IsNotExist(err) {
@@ -331,7 +332,7 @@ func TestMCWorldExtractsNestedAndRejectsTraversal(t *testing.T) {
 			if err = f.Close(); err != nil {
 				t.Fatal(err)
 			}
-			result, err := ConvertFile(context.Background(), file, "")
+			result, err := ConvertFile(context.Background(), testresources.Structure(), file, "")
 			if bad {
 				if err == nil {
 					t.Fatal("越界路径被接受")

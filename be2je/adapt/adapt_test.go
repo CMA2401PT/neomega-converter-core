@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"celler"
 	cellerbedrock "celler/bedrock"
 	"celler/layer_storage"
 	"neomega-blocks/ir"
-	"neomega-converter-core"
+	converter "neomega-converter-core"
 )
 
 func memoryChunk(t *testing.T, pos celler.ChunkPos, blocks map[layer_storage.Position]ir.IRBlock) *cellerbedrock.Chunk {
@@ -49,10 +50,10 @@ func getChunk(t *testing.T, src ChunkSource, pos celler.ChunkPos) *converter.Jav
 
 func TestLRUAndOversizedEntries(t *testing.T) {
 	raw := memoryChunk(t, celler.ChunkPos{}, nil)
-	probe := NewConverted(memoryRead(map[celler.ChunkPos]*cellerbedrock.Chunk{{}: raw}), Options{})
+	probe := NewConverted(testresources.BedrockToJavaChunk(), memoryRead(map[celler.ChunkPos]*cellerbedrock.Chunk{{}: raw}), Options{})
 	size := chunkBytes(getChunk(t, probe, celler.ChunkPos{}))
 	var reads [3]int
-	source := NewConverted(func(ctx context.Context, pos celler.ChunkPos) (*cellerbedrock.Chunk, error) {
+	source := NewConverted(testresources.BedrockToJavaChunk(), func(ctx context.Context, pos celler.ChunkPos) (*cellerbedrock.Chunk, error) {
 		reads[pos.X]++
 		copy := *raw
 		copy.Pos = pos
@@ -66,7 +67,7 @@ func TestLRUAndOversizedEntries(t *testing.T) {
 	}
 	for _, limit := range []int64{size - 1, -1} {
 		reads := 0
-		source := NewConverted(func(context.Context, celler.ChunkPos) (*cellerbedrock.Chunk, error) {
+		source := NewConverted(testresources.BedrockToJavaChunk(), func(context.Context, celler.ChunkPos) (*cellerbedrock.Chunk, error) {
 			reads++
 			return raw, nil
 		}, Options{CacheBytes: limit})
@@ -80,7 +81,7 @@ func TestLRUAndOversizedEntries(t *testing.T) {
 
 func TestConvertedMetadata(t *testing.T) {
 	raw := memoryChunk(t, celler.ChunkPos{X: -1, Z: 2}, nil)
-	source := NewConverted(memoryRead(map[celler.ChunkPos]*cellerbedrock.Chunk{raw.Pos: raw}), Options{})
+	source := NewConverted(testresources.BedrockToJavaChunk(), memoryRead(map[celler.ChunkPos]*cellerbedrock.Chunk{raw.Pos: raw}), Options{})
 	got := getChunk(t, source, raw.Pos)
 	if got.Pos != raw.Pos || got.Dimension != raw.Dimension {
 		t.Fatal("转换未保留柱子位置和维度")

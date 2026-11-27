@@ -1,13 +1,12 @@
 # 第三方数据声明
 
-`data/tables.json.gz` 由 `gen` 从下面两个上游生成。生成物只包含名称、编号和
-对应关系，不包含 Minecraft 的游戏资源。
+物品、群系、旗帜图案和实体的生成器使用以下上游的名称、编号和对应关系。各主题的归档记录实际使用的文件和提交。
 
 ## GeyserMC/mappings
 
 来源：https://github.com/GeyserMC/mappings
 使用文件：`items.json`、`biomes.json`
-版本：`feature/1.21.4`，commit `e8089e117605e60a5ced120926c49fae7617c665`
+版本和提交由发布资源的版本锁指定，并保存在生成归档的 sources 字段。
 
 ```text
 The MIT License
@@ -37,6 +36,6 @@ THE SOFTWARE.
 
 来源：https://github.com/pmmp/BedrockData
 使用文件：`biome_id_map.json`、`banner_patterns.json`、`entity_id_map.json`
-版本：`bedrock-1.21.50`，commit `6e819f36d781866ce63d2406be2ce7f2d1afd9ad`
+版本和提交由发布资源的版本锁指定，并保存在生成归档的 sources 字段。
 
 该仓库以 CC0-1.0 发布，不要求署名；这里保留来源与版本以便复查。

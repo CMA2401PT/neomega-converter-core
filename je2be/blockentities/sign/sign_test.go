@@ -8,9 +8,8 @@ import (
 )
 
 func TestConvert(t *testing.T) {
-	got, err := Convert(blockentities.Input{
-		SourceState: `minecraft:oak_sign ["rotation"="0","waterlogged"="false"]`,
-		Base:        `minecraft:oak_sign []`,
+	got, err := Convert(blockentities.Input{SourceState: `minecraft:oak_sign ["rotation"="0","waterlogged"="false"]`,
+		Base: `minecraft:oak_sign []`,
 		Source: nbt.Compound{
 			"id": "minecraft:sign",
 			"front_text": nbt.Compound{

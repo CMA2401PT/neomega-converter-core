@@ -1,6 +1,7 @@
 package be2je
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
@@ -8,7 +9,7 @@ import (
 	cellerbedrock "celler/bedrock"
 	"celler/layer_storage"
 	"neomega-blocks/ir"
-	"neomega-converter-core"
+	converter "neomega-converter-core"
 	"neomega-converter-core/be2je/blockentities"
 	"neomega-converter-core/be2je/internal/blockstate"
 
@@ -23,8 +24,8 @@ func TestConvertState(t *testing.T) {
 		`minecraft:oak_stairs ["weirdo_direction"=99]`,
 		`example:missing []`,
 	} {
-		got, ok := ConvertState(source)
-		want, wantOK := blockstate.ToJava(source)
+		got, ok := ConvertState(testresources.BedrockToJavaBlocks(), source)
+		want, wantOK := blockstate.ToJava(testresources.BedrockToJavaBlocks(), source)
 		if got != want || ok != wantOK {
 			t.Fatalf("%s: got %s/%v, want %s/%v", source, got, ok, want, wantOK)
 		}
@@ -37,16 +38,16 @@ func TestConvertBlockEntity(t *testing.T) {
 		Base:   `minecraft:red_bed ["facing"="north","occupied"="false","part"="foot"]`,
 		Source: nbt.Compound{"color": int8(11)},
 	}
-	output, ok, err := ConvertBlockEntity("Bed", input)
+	output, ok, err := ConvertBlockEntity(nil, "Bed", input)
 	if !ok || err != nil {
 		t.Fatalf("registered rule: %v, %v", ok, err)
 	}
 	assertBlock(t, output.State, `minecraft:blue_bed ["facing"="north","occupied"="false","part"="foot"]`)
 	input.Source["color"] = int32(11)
-	if _, ok, err := ConvertBlockEntity("Bed", input); !ok || err == nil {
+	if _, ok, err := ConvertBlockEntity(nil, "Bed", input); !ok || err == nil {
 		t.Fatalf("rule failure: %v, %v", ok, err)
 	}
-	output, ok, err = ConvertBlockEntity("example:missing", input)
+	output, ok, err = ConvertBlockEntity(nil, "example:missing", input)
 	if ok || err != nil || !reflect.DeepEqual(output, blockentities.Result{}) {
 		t.Fatalf("missing rule: %+v, %v, %v", output, ok, err)
 	}
@@ -79,13 +80,13 @@ func TestConvertSection(t *testing.T) {
 	if err := source.SetBlockEntities(documents); err != nil {
 		t.Fatal(err)
 	}
-	chunk, err := ConvertChunk(source)
+	chunk, err := ConvertChunk(testresources.BedrockToJavaChunk(), source)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// 已解码入口无需可编码的版本号，避免暗中依赖临时柱子往返编码。
 	section.Version = 0
-	got := ConvertSection(
+	got := ConvertSection(testresources.BedrockToJavaBlockEntities(),
 		pos,
 		1,
 		section,
@@ -132,7 +133,7 @@ func TestUnsupportedBlockEntityCounts(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := ConvertChunk(source)
+	got, err := ConvertChunk(testresources.BedrockToJavaChunk(), source)
 	if err != nil {
 		t.Fatal(err)
 	}

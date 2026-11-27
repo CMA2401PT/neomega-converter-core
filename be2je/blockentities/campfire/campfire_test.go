@@ -1,6 +1,7 @@
 package campfire
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"neomega-converter-core/be2je/blockentities"
@@ -8,7 +9,7 @@ import (
 )
 
 func TestConvert(t *testing.T) {
-	got, err := Convert(blockentities.Input{
+	got, err := Convert(testresources.BedrockToJavaItems(), blockentities.Input{
 		Base: "minecraft:soul_campfire []",
 		Source: nbt.Compound{
 			"Item1":     nbt.Compound{"Name": "minecraft:oak_log", "Count": int8(1)},

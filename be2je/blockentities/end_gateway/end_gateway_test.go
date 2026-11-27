@@ -8,8 +8,7 @@ import (
 )
 
 func TestConvert(t *testing.T) {
-	got, err := Convert(blockentities.Input{
-		Base:   "minecraft:end_gateway []",
+	got, err := Convert(blockentities.Input{Base: "minecraft:end_gateway []",
 		Source: nbt.Compound{"ExitPortal": []int32{1, 64, -2}, "Age": int32(40)},
 	})
 	if err != nil {
@@ -28,8 +27,7 @@ func TestConvert(t *testing.T) {
 }
 
 func TestOddPortalIgnored(t *testing.T) {
-	got, err := Convert(blockentities.Input{
-		Base:   "minecraft:end_gateway []",
+	got, err := Convert(blockentities.Input{Base: "minecraft:end_gateway []",
 		Source: nbt.Compound{"ExitPortal": []int32{1, 64}},
 	})
 	if err != nil {

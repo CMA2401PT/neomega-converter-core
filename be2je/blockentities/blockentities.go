@@ -8,6 +8,7 @@ import (
 )
 
 type Input struct {
+
 	// 基础状态和源 NBT 一起提供，规则既能改外观，也能用绝对坐标关联实体。
 	Base     ir.IRBlock
 	Source   nbt.Compound

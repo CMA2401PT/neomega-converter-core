@@ -1,6 +1,7 @@
 package chest
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
@@ -29,7 +30,7 @@ func TestPairing(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			base := ir.IRBlock(`minecraft:chest ["facing"="` + test.facing + `","type"="single","waterlogged"="false"]`).Tidy()
-			got, err := Convert(blockentities.Input{
+			got, err := Convert(testresources.BedrockToJavaItems(), blockentities.Input{
 				Base: base, Source: test.source,
 				WorldPos: celler.BlockPos{X: 15, Y: 64, Z: -32},
 			})
@@ -59,7 +60,7 @@ func TestItemsAndMetadata(t *testing.T) {
 	} {
 		t.Run(test.block, func(t *testing.T) {
 			base := ir.IRBlock(test.block + ` ["facing"="north","type"="single"]`).Tidy()
-			got, err := Convert(blockentities.Input{
+			got, err := Convert(testresources.BedrockToJavaItems(), blockentities.Input{
 				Base: base,
 				Source: nbt.Compound{
 					"Items": []nbt.Compound{
@@ -88,7 +89,7 @@ func TestItemsAndMetadata(t *testing.T) {
 }
 
 func TestSkippedItemsKeepChest(t *testing.T) {
-	got, err := Convert(blockentities.Input{
+	got, err := Convert(testresources.BedrockToJavaItems(), blockentities.Input{
 		Base: `minecraft:chest ["facing"="north","type"="single"]`,
 		Source: nbt.Compound{"Items": []nbt.Compound{
 			{"Name": "minecraft:not_a_real_item", "Count": int8(1)},

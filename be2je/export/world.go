@@ -5,11 +5,12 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"neomega-converter-core/conversiondata"
 
 	"celler"
 	cellerbedrock "celler/bedrock"
 	cellerjava "celler/java"
-	"neomega-converter-core"
+	converter "neomega-converter-core"
 	"neomega-converter-core/be2je"
 	"neomega-converter-core/internal/pipeline"
 	"neomega-converter-core/javaout"
@@ -59,7 +60,7 @@ func finalizedState(chunk *cellerbedrock.Chunk) int32 {
 // chunkTaskBytes 是一根柱子在任务内转换、编码和压缩的工作区估算。
 const chunkTaskBytes = 64 * 1024 * 1024
 
-func ConvertWorld(source *cellerbedrock.World, target *cellerjava.World, options ConvertOptions) (report Report, err error) {
+func ConvertWorld(resources *conversiondata.BedrockToJavaChunk, source *cellerbedrock.World, target *cellerjava.World, options ConvertOptions) (report Report, err error) {
 	// 源扫描与目标写入各有唯一所有者，转换、NBT 编码和压缩在独立任务中执行。
 	workers, err := pipeline.Workers(pipeline.Limit{
 		MemoryMiB: options.MemoryMiB,
@@ -120,7 +121,7 @@ func ConvertWorld(source *cellerbedrock.World, target *cellerjava.World, options
 			if input.skipped {
 				return javaOutput{skipped: true}, nil
 			}
-			return encodeBedrockChunk(ctx, input)
+			return encodeBedrockChunk(ctx, resources, input)
 		},
 		func(output javaOutput) error {
 			if output.skipped {
@@ -171,12 +172,12 @@ type javaOutput struct {
 }
 
 // encodeBedrockChunk 在任务内完成转换、编码和压缩；只有轻量诊断和压缩记录交给写入者。
-func encodeBedrockChunk(ctx context.Context, input bedrockInput) (javaOutput, error) {
+func encodeBedrockChunk(ctx context.Context, resources *conversiondata.BedrockToJavaChunk, input bedrockInput) (javaOutput, error) {
 	out := javaOutput{pos: input.chunk.Pos, dimension: input.chunk.Dimension}
 	if err := ctx.Err(); err != nil {
 		return out, err
 	}
-	chunk, err := be2je.ConvertChunkWithActors(input.chunk, input.actors)
+	chunk, err := be2je.ConvertChunkWithActors(resources, input.chunk, input.actors)
 	if err != nil {
 		out.convertErr = err
 		return out, nil

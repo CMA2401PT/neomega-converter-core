@@ -7,7 +7,7 @@ Java 和 Bedrock 的计时字段同名，实体标识的位置不同。
 | 字段 | 转换 |
 |---|---|
 | `Delay`、`MinSpawnDelay`、`MaxSpawnDelay`、`SpawnCount`、`MaxNearbyEntities`、`RequiredPlayerRange`、`SpawnRange` | 同名 Short |
-| `SpawnData.entity.id` | `EntityIdentifier`，经 `mapping.BedrockEntityID` 改名 |
+| `SpawnData.entity.id` | `EntityIdentifier`，经 `resources.Entities.BedrockEntityID` 改名 |
 
 ## 降级
 

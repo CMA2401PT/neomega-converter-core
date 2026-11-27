@@ -1,6 +1,7 @@
 package actors
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
@@ -22,7 +23,7 @@ func TestConvertZombie(t *testing.T) {
 			"mainhand": nbt.Compound{"id": "minecraft:diamond_sword", "count": int32(1)},
 		},
 	}
-	entity, id, known := Convert(source, nil)
+	entity, id, known := Convert(testresources.Entities(), testresources.JavaToBedrockItems(), source, nil)
 	if !known || entity == nil {
 		t.Fatalf("known=%v entity=%v", known, entity)
 	}
@@ -59,7 +60,7 @@ func TestConvertZombie(t *testing.T) {
 }
 
 func TestConvertItemEntity(t *testing.T) {
-	entity, _, known := Convert(nbt.Compound{
+	entity, _, known := Convert(testresources.Entities(), testresources.JavaToBedrockItems(), nbt.Compound{
 		"id":   "minecraft:item",
 		"Pos":  []float64{0, 64, 0},
 		"Item": nbt.Compound{"id": "minecraft:oak_log", "count": int32(2)},
@@ -85,7 +86,7 @@ func TestConvertBoats(t *testing.T) {
 		{"minecraft:spruce_chest_boat", "minecraft:chest_boat", 1},
 		{"minecraft:bamboo_chest_raft", "minecraft:chest_boat", 7},
 	} {
-		entity, _, _ := Convert(nbt.Compound{"id": test.java, "Pos": []float64{0, 64, 0}}, nil)
+		entity, _, _ := Convert(testresources.Entities(), testresources.JavaToBedrockItems(), nbt.Compound{"id": test.java, "Pos": []float64{0, 64, 0}}, nil)
 		if entity["identifier"] != test.kind || entity["Variant"] != test.want {
 			t.Fatalf("%s: %#v", test.java, entity)
 		}
@@ -93,16 +94,16 @@ func TestConvertBoats(t *testing.T) {
 }
 
 func TestConvertClassifies(t *testing.T) {
-	if entity, _, known := Convert(nbt.Compound{"id": "minecraft:arrow", "Pos": []float64{0, 0, 0}}, nil); entity != nil || !known {
+	if entity, _, known := Convert(testresources.Entities(), testresources.JavaToBedrockItems(), nbt.Compound{"id": "minecraft:arrow", "Pos": []float64{0, 0, 0}}, nil); entity != nil || !known {
 		t.Fatal("arrow not skipped")
 	}
-	if entity, _, known := Convert(nbt.Compound{"id": "minecraft:not_a_real_entity", "Pos": []float64{0, 0, 0}}, nil); entity != nil || known {
+	if entity, _, known := Convert(testresources.Entities(), testresources.JavaToBedrockItems(), nbt.Compound{"id": "minecraft:not_a_real_entity", "Pos": []float64{0, 0, 0}}, nil); entity != nil || known {
 		t.Fatal("unknown entity accepted")
 	}
 }
 
 func TestConvertPassengers(t *testing.T) {
-	actors, known := ConvertAll(nbt.Compound{
+	actors, known := ConvertAll(testresources.Entities(), testresources.JavaToBedrockItems(), nbt.Compound{
 		"id": "minecraft:chicken", "Pos": []float64{0, 64, 0},
 		"Passengers": []nbt.Compound{{"id": "minecraft:zombie", "Pos": []float64{0, 64.5, 0}}},
 	}, nil)
@@ -115,14 +116,14 @@ func TestConvertPassengers(t *testing.T) {
 }
 
 func TestConvertSheepAndHorse(t *testing.T) {
-	sheep, _, _ := Convert(nbt.Compound{
+	sheep, _, _ := Convert(testresources.Entities(), testresources.JavaToBedrockItems(), nbt.Compound{
 		"id": "minecraft:sheep", "Pos": []float64{0, 64, 0},
 		"Color": int32(14), "Sheared": int8(1),
 	}, nil)
 	if sheep["Color"] != int8(14) || sheep["Sheared"] != int8(1) {
 		t.Fatalf("sheep: %#v", sheep)
 	}
-	horse, _, _ := Convert(nbt.Compound{
+	horse, _, _ := Convert(testresources.Entities(), testresources.JavaToBedrockItems(), nbt.Compound{
 		"id": "minecraft:horse", "Pos": []float64{0, 64, 0}, "Variant": int32(0x0102),
 	}, nil)
 	if horse["Variant"] != int32(2) || horse["MarkVariant"] != int32(1) {
@@ -135,7 +136,7 @@ func TestConvertSheepAndHorse(t *testing.T) {
 }
 
 func TestConvertPainting(t *testing.T) {
-	painting, _, _ := Convert(nbt.Compound{
+	painting, _, _ := Convert(testresources.Entities(), testresources.JavaToBedrockItems(), nbt.Compound{
 		"id": "minecraft:painting", "Pos": []float64{0, 64, 0},
 		"variant": "minecraft:donkey_kong", "facing": int32(2),
 	}, nil)
@@ -148,7 +149,7 @@ func TestConvertPainting(t *testing.T) {
 }
 
 func TestConvertChestMinecart(t *testing.T) {
-	entity, _, _ := Convert(nbt.Compound{
+	entity, _, _ := Convert(testresources.Entities(), testresources.JavaToBedrockItems(), nbt.Compound{
 		"id": "minecraft:chest_minecart", "Pos": []float64{0, 64, 0},
 		"Items":         []nbt.Compound{{"id": "minecraft:oak_log", "count": int32(2), "Slot": int8(0)}},
 		"LootTable":     "minecraft:chests/abandoned_mineshaft",
@@ -166,7 +167,7 @@ func TestConvertChestMinecart(t *testing.T) {
 func TestEntityDefs(t *testing.T) {
 	EntityDefs["minecraft:zombie"] = EntityDef{Health: 20, Spawn: []string{"minecraft:zombie_adult"}}
 	defer delete(EntityDefs, "minecraft:zombie")
-	entity, _, _ := Convert(nbt.Compound{
+	entity, _, _ := Convert(testresources.Entities(), testresources.JavaToBedrockItems(), nbt.Compound{
 		"id": "minecraft:zombie", "Pos": []float64{0, 64, 0}, "Health": float32(12),
 	}, nil)
 	definitions, _ := entity["definitions"].([]string)

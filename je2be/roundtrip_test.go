@@ -1,6 +1,7 @@
 package je2be_test
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
@@ -21,7 +22,7 @@ import (
 
 func TestChestRoundTrip(t *testing.T) {
 	javaState := ir.IRBlock(`minecraft:chest ["facing"="north","type"="single"]`)
-	forward, err := bedrockchest.Convert(bedrockentities.Input{
+	forward, err := bedrockchest.Convert(testresources.BedrockToJavaItems(), bedrockentities.Input{
 		Base:     javaState,
 		WorldPos: celler.BlockPos{X: 4, Y: 64, Z: -2},
 		Source: nbt.Compound{
@@ -36,7 +37,7 @@ func TestChestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	back, err := javachest.Convert(javaentities.Input{
+	back, err := javachest.Convert(testresources.JavaToBedrockItems(), javaentities.Input{
 		SourceState: javaState,
 		Base:        "minecraft:chest []",
 		WorldPos:    celler.BlockPos{X: 4, Y: 64, Z: -2},
@@ -58,7 +59,7 @@ func TestChestRoundTrip(t *testing.T) {
 
 func TestFurnaceRoundTrip(t *testing.T) {
 	javaState := ir.IRBlock(`minecraft:furnace ["facing"="north","lit"="false"]`)
-	forward, err := bedrockfurnace.Convert(bedrockentities.Input{
+	forward, err := bedrockfurnace.Convert(testresources.BedrockToJavaItems(), bedrockentities.Input{
 		Base: javaState,
 		Source: nbt.Compound{
 			"BurnTime": int16(120), "CookTime": int16(40), "BurnDuration": int16(300),
@@ -68,7 +69,7 @@ func TestFurnaceRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	back, err := javafurnace.Convert(javaentities.Input{
+	back, err := javafurnace.Convert(testresources.JavaToBedrockItems(), javaentities.Input{
 		SourceState: javaState,
 		Base:        "minecraft:furnace []",
 		Source:      forward.BlockEntity,
@@ -83,7 +84,7 @@ func TestFurnaceRoundTrip(t *testing.T) {
 }
 
 func TestBannerRoundTrip(t *testing.T) {
-	forward, err := bedrockbanner.Convert(bedrockentities.Input{
+	forward, err := bedrockbanner.Convert(testresources.Patterns(), bedrockentities.Input{
 		Base: `minecraft:white_banner ["rotation"="0"]`,
 		Source: nbt.Compound{
 			"Base": int32(14), // 红色
@@ -96,7 +97,7 @@ func TestBannerRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	back, err := javabanner.Convert(javaentities.Input{
+	back, err := javabanner.Convert(testresources.Patterns(), javaentities.Input{
 		SourceState: forward.State,
 		Base:        `minecraft:red_banner []`,
 		Source:      forward.BlockEntity,

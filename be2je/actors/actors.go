@@ -5,41 +5,42 @@
 package actors
 
 import (
+	"neomega-converter-core/conversiondata"
+	"neomega-converter-core/mapping/entities"
 	"strings"
 
 	"neomega-converter-core/be2je/internal/textcomponent"
 	"neomega-converter-core/be2je/items"
-	"neomega-converter-core/mapping"
-	tables "neomega-converter-core/third_party"
+
 	nbt "neomega-nbt/presets/v1"
 )
 
 // Convert 返回 Java 实体。known 表示这是否是已知的 Bedrock 实体：
 // 已知但被跳过或数据不完整时返回 nil, true；未知标识返回 nil, false。
-func Convert(source nbt.Compound) (entity nbt.Compound, known bool) {
-	return ConvertWithReport(source, nil)
+func Convert(entityTable *entities.Table, resources *conversiondata.BedrockToJavaItems, source nbt.Compound) (entity nbt.Compound, known bool) {
+	return ConvertWithReport(entityTable, resources, source, nil)
 }
 
 // ConvertWithReport 与 Convert 相同，物品转不出时把物品名交给 report。
 // report 可以为 nil。
-func ConvertWithReport(source nbt.Compound, report func(item string)) (entity nbt.Compound, known bool) {
+func ConvertWithReport(entityTable *entities.Table, resources *conversiondata.BedrockToJavaItems, source nbt.Compound, report func(item string)) (entity nbt.Compound, known bool) {
 	identifier, _ := source["identifier"].(string)
 	short := strings.TrimPrefix(identifier, "minecraft:")
 	if short == "" {
 		return nil, false
 	}
-	if mapping.SkipEntity(short) {
+	if entityTable.SkipEntity(short) {
 		return nil, true
 	}
-	javaID, ok := mapping.JavaEntityID(short)
+	javaID, ok := entityTable.JavaEntityID(short)
 	if !ok {
-		if !tables.KnownEntity(short) {
+		if !entityTable.KnownEntity(short) {
 			return nil, false
 		}
 		javaID = short
 	}
 	if short == "boat" || short == "chest_boat" {
-		javaID = boatID(source, short == "chest_boat")
+		javaID = boatID(entityTable.BoatWoods, source, short == "chest_boat")
 	}
 	position, ok := vector(source["Pos"], 3)
 	if !ok {
@@ -92,14 +93,14 @@ func ConvertWithReport(source nbt.Compound, report func(item string)) (entity nb
 	if health, ok := healthOf(source); ok {
 		entity["Health"] = health
 	}
-	if equipment, ok := equipmentOf(source, report); ok {
+	if equipment, ok := equipmentOf(resources, source, report); ok {
 		entity["equipment"] = equipment
 	}
 
 	switch short {
 	case "item":
 		if raw, ok := source["Item"].(nbt.Compound); ok {
-			if converted := itemStack(raw, report); converted != nil {
+			if converted := itemStack(resources, raw, report); converted != nil {
 				entity["Item"] = converted
 			}
 		}
@@ -117,10 +118,10 @@ func ConvertWithReport(source nbt.Compound, report func(item string)) (entity nb
 	return entity, true
 }
 
-func boatID(source nbt.Compound, chest bool) string {
+func boatID(woods []string, source nbt.Compound, chest bool) string {
 	wood := "oak"
-	if variant, ok := number(source["Variant"]); ok && variant >= 0 && int(variant) < len(mapping.BoatWoods) {
-		wood = mapping.BoatWoods[variant]
+	if variant, ok := number(source["Variant"]); ok && variant >= 0 && int(variant) < len(woods) {
+		wood = woods[variant]
 	}
 	kind := "_boat"
 	if wood == "bamboo" {
@@ -153,8 +154,8 @@ func blockState(source nbt.Compound) (nbt.Compound, bool) {
 	return state, true
 }
 
-func itemStack(source nbt.Compound, report func(item string)) nbt.Compound {
-	converted := items.ConvertItemReported(source, report)
+func itemStack(resources *conversiondata.BedrockToJavaItems, source nbt.Compound, report func(item string)) nbt.Compound {
+	converted := items.ConvertItemReported(resources, source, report)
 	if converted == nil {
 		return nil
 	}
@@ -167,7 +168,7 @@ type equipmentPair struct {
 	value any
 }
 
-func equipmentOf(source nbt.Compound, report func(item string)) (nbt.Compound, bool) {
+func equipmentOf(resources *conversiondata.BedrockToJavaItems, source nbt.Compound, report func(item string)) (nbt.Compound, bool) {
 	mainhand, _ := firstItem(source["Mainhand"])
 	offhand, _ := firstItem(source["Offhand"])
 	pairs := []equipmentPair{
@@ -199,7 +200,7 @@ func equipmentOf(source nbt.Compound, report func(item string)) (nbt.Compound, b
 		if name, _ := item["Name"].(string); name == "" {
 			continue
 		}
-		if converted := itemStack(item, report); converted != nil {
+		if converted := itemStack(resources, item, report); converted != nil {
 			equipment[pair.java] = converted
 		}
 	}

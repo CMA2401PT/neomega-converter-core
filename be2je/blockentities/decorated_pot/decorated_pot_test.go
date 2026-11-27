@@ -1,6 +1,7 @@
 package decorated_pot
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"neomega-converter-core/be2je/blockentities"
@@ -8,7 +9,7 @@ import (
 )
 
 func TestConvert(t *testing.T) {
-	got, err := Convert(blockentities.Input{
+	got, err := Convert(testresources.BedrockToJavaItems(), blockentities.Input{
 		Base: "minecraft:decorated_pot []",
 		Source: nbt.Compound{
 			"sherds": []string{"minecraft:angler_pottery_sherd", "minecraft:brick"},

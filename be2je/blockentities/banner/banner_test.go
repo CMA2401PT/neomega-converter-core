@@ -1,6 +1,7 @@
 package banner
 
 import (
+	"neomega-converter-core/mapping/patterns"
 	"reflect"
 	"testing"
 
@@ -61,7 +62,7 @@ func TestConvert(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := Convert(blockentities.Input{Base: test.base, Source: test.source})
+			got, err := Convert(nil, blockentities.Input{Base: test.base, Source: test.source})
 			if test.wantErr {
 				if err == nil {
 					t.Fatal("expected an error")
@@ -85,7 +86,12 @@ func TestConvert(t *testing.T) {
 }
 
 func TestPatterns(t *testing.T) {
-	got, err := Convert(blockentities.Input{
+	table := patterns.New(patterns.Data{Forward: []patterns.Entry{
+		{Code: "bo", Java: "minecraft:border"},
+		{Code: "cre", Java: "minecraft:creeper"},
+		{Code: "glb", Java: "minecraft:globe"},
+	}})
+	got, err := Convert(table, blockentities.Input{
 		Base: `minecraft:white_banner ["rotation"="0"]`,
 		Source: nbt.Compound{
 			"Base": int32(15),
@@ -111,7 +117,7 @@ func TestPatterns(t *testing.T) {
 }
 
 func TestPatternsWrongType(t *testing.T) {
-	if _, err := Convert(blockentities.Input{
+	if _, err := Convert(nil, blockentities.Input{
 		Base:   `minecraft:white_banner ["rotation"="0"]`,
 		Source: nbt.Compound{"Base": int32(15), "Patterns": "nope"},
 	}); err == nil {

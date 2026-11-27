@@ -3,13 +3,15 @@ package be2je
 import (
 	"fmt"
 	"maps"
+	"neomega-converter-core/conversiondata"
+	"neomega-converter-core/mapping/entities"
 
 	"celler"
 	cellerbedrock "celler/bedrock"
 	cellerjava "celler/java"
 	"celler/layer_storage"
 	"neomega-blocks/ir"
-	"neomega-converter-core"
+	converter "neomega-converter-core"
 	"neomega-converter-core/be2je/actors"
 	"neomega-converter-core/be2je/blockentities"
 	"neomega-converter-core/be2je/blockentities/banner"
@@ -38,37 +40,57 @@ import (
 	nbt "neomega-nbt/presets/v1"
 )
 
-var entityRules = map[string]blockentities.ConvertFunc{
+type entityRule func(*conversiondata.BedrockToJavaBlockEntities, blockentities.Input) (blockentities.Result, error)
+
+// plainRule 让只处理 NBT 的规则直接使用源数据。
+func plainRule(fn blockentities.ConvertFunc) entityRule {
+	return func(_ *conversiondata.BedrockToJavaBlockEntities, in blockentities.Input) (blockentities.Result, error) {
+		return fn(in)
+	}
+}
+
+// itemRule 只向容器或展示物品规则传入物品资源。
+func itemRule(fn func(*conversiondata.BedrockToJavaItems, blockentities.Input) (blockentities.Result, error)) entityRule {
+	return func(r *conversiondata.BedrockToJavaBlockEntities, in blockentities.Input) (blockentities.Result, error) {
+		return fn(r.Items, in)
+	}
+}
+
+var entityRules = map[string]entityRule{
 	// 注册表由调用方持有，让规则子包只依赖共享的输入输出类型。
-	bed.ID:            bed.Convert,
-	flower_pot.ID:     flower_pot.Convert,
-	banner.ID:         banner.Convert,
-	shulker_box.ID:    shulker_box.Convert,
-	jukebox.ID:        jukebox.Convert,
-	lectern.ID:        lectern.Convert,
-	note_block.ID:     note_block.Convert,
-	skull.ID:          skull.Convert,
-	chest.ID:          chest.Convert,
-	sign.ID:           sign.Convert,
-	sign.HangingID:    sign.Convert,
-	item_frame.ID:     item_frame.Convert,
-	item_frame.GlowID: item_frame.Convert,
+	bed.ID: plainRule(bed.Convert),
+	flower_pot.ID: func(r *conversiondata.BedrockToJavaBlockEntities, in blockentities.Input) (blockentities.Result, error) {
+		return flower_pot.Convert(r.Items.Blocks, r.Schema, in)
+	},
+	banner.ID: func(r *conversiondata.BedrockToJavaBlockEntities, in blockentities.Input) (blockentities.Result, error) {
+		return banner.Convert(r.Patterns, in)
+	},
+	shulker_box.ID:    itemRule(shulker_box.Convert),
+	jukebox.ID:        itemRule(jukebox.Convert),
+	lectern.ID:        itemRule(lectern.Convert),
+	note_block.ID:     plainRule(note_block.Convert),
+	skull.ID:          plainRule(skull.Convert),
+	chest.ID:          itemRule(chest.Convert),
+	sign.ID:           plainRule(sign.Convert),
+	sign.HangingID:    plainRule(sign.Convert),
+	item_frame.ID:     itemRule(item_frame.Convert),
+	item_frame.GlowID: itemRule(item_frame.Convert),
 	// 容器类方块实体先统一物品、名称和战利品表，再按类型补专属字段。
-	"Barrel":         container.Convert("minecraft:barrel"),
-	"Hopper":         container.Convert("minecraft:hopper"),
-	"Dispenser":      container.Convert("minecraft:dispenser"),
-	"Dropper":        container.Convert("minecraft:dropper"),
-	"EnderChest":     container.Convert("minecraft:ender_chest"),
-	furnace.ID:       furnace.Convert,
-	furnace.BlastID:  furnace.Convert,
-	furnace.SmokerID: furnace.Convert,
-	brewing_stand.ID: brewing_stand.Convert,
-	beacon.ID:        beacon.Convert,
-	mob_spawner.ID:   mob_spawner.Convert,
-	campfire.ID:      campfire.Convert,
-	command_block.ID: command_block.Convert,
-	end_gateway.ID:   end_gateway.Convert,
-	decorated_pot.ID: decorated_pot.Convert,
+	"Barrel":         itemRule(container.Convert("minecraft:barrel")),
+	"Hopper":         itemRule(container.Convert("minecraft:hopper")),
+	"Dispenser":      itemRule(container.Convert("minecraft:dispenser")),
+	"Dropper":        itemRule(container.Convert("minecraft:dropper")),
+	"EnderChest":     itemRule(container.Convert("minecraft:ender_chest")),
+	furnace.ID:       itemRule(furnace.Convert),
+	furnace.BlastID:  itemRule(furnace.Convert),
+	furnace.SmokerID: itemRule(furnace.Convert),
+	brewing_stand.ID: itemRule(brewing_stand.Convert),
+	beacon.ID:        plainRule(beacon.Convert),
+	mob_spawner.ID:   plainRule(mob_spawner.Convert),
+	campfire.ID:      itemRule(campfire.Convert),
+	command_block.ID: plainRule(command_block.Convert),
+	end_gateway.ID:   plainRule(end_gateway.Convert),
+	decorated_pot.ID: itemRule(decorated_pot.Convert),
 }
 
 const air ir.IRBlock = "minecraft:air []"
@@ -80,29 +102,29 @@ type blockResult struct {
 	ok     bool
 }
 
-func ConvertState(source ir.IRBlock) (ir.IRBlock, bool) {
+func ConvertState(resources *conversiondata.BedrockToJavaBlocks, source ir.IRBlock) (ir.IRBlock, bool) {
 	// 单状态入口沿用内部的版本对齐与转出逻辑，和整根转换保持一致。
-	return blockstate.ToJava(source)
+	return blockstate.ToJava(resources, source)
 }
 
-func ConvertBlockEntity(id string, input blockentities.Input) (result blockentities.Result, ok bool, err error) {
+func ConvertBlockEntity(resources *conversiondata.BedrockToJavaBlockEntities, id string, input blockentities.Input) (result blockentities.Result, ok bool, err error) {
 	// 是否注册与规则执行失败分开返回，调用方可以区分缺规则和坏数据。
 	rule, ok := entityRules[id]
 	if !ok {
 		return blockentities.Result{}, false, nil
 	}
-	result, err = rule(input)
+	result, err = rule(resources, input)
 	return result, true, err
 }
 
-func ConvertSection(
+func ConvertSection(resources *conversiondata.BedrockToJavaBlockEntities,
 	pos celler.ChunkPos,
 	dimension int32,
 	section *cellerbedrock.Section,
 	blockEntities []nbt.Compound,
 ) *converter.JavaChunk {
 	// 已解码的数据直接进入阶段 1，实体的坐标范围仍由共用规则检查。
-	return convertSections(
+	return convertSections(resources,
 		pos,
 		dimension,
 		[]*cellerbedrock.Section{section},
@@ -111,14 +133,14 @@ func ConvertSection(
 	)
 }
 
-func ConvertChunk(src *cellerbedrock.Chunk) (*converter.JavaChunk, error) {
-	return ConvertChunkWithOptions(src, nil, ConvertOptions{})
+func ConvertChunk(resources *conversiondata.BedrockToJavaChunk, src *cellerbedrock.Chunk) (*converter.JavaChunk, error) {
+	return ConvertChunkWithOptions(resources, src, nil, ConvertOptions{})
 }
 
 // ConvertChunkWithActors 追加调用方从 digp/actorprefix 取得的实体。
 // 0x32 记录仍由 ConvertChunk 自己读取。
-func ConvertChunkWithActors(src *cellerbedrock.Chunk, extra []nbt.Compound) (*converter.JavaChunk, error) {
-	return ConvertChunkWithOptions(src, extra, ConvertOptions{})
+func ConvertChunkWithActors(resources *conversiondata.BedrockToJavaChunk, src *cellerbedrock.Chunk, extra []nbt.Compound) (*converter.JavaChunk, error) {
+	return ConvertChunkWithOptions(resources, src, extra, ConvertOptions{})
 }
 
 // ConvertOptions holds opt-in preview adaptations. The zero value preserves
@@ -128,7 +150,7 @@ type ConvertOptions struct {
 }
 
 // ConvertChunkWithOptions converts a chunk using explicit caller adaptations.
-func ConvertChunkWithOptions(src *cellerbedrock.Chunk, extra []nbt.Compound, options ConvertOptions) (*converter.JavaChunk, error) {
+func ConvertChunkWithOptions(resources *conversiondata.BedrockToJavaChunk, src *cellerbedrock.Chunk, extra []nbt.Compound, options ConvertOptions) (*converter.JavaChunk, error) {
 	// 解码完整成功后才进入转换，任一 section 损坏仍使整根柱子失败。
 	var sections []*cellerbedrock.Section
 	for _, y := range src.SectionYs() {
@@ -145,14 +167,14 @@ func ConvertChunkWithOptions(src *cellerbedrock.Chunk, extra []nbt.Compound, opt
 			entities = append(entities, document.Value)
 		}
 	}
-	result := convertSections(
+	result := convertSections(resources.BedrockToJavaBlockEntities,
 		src.Pos,
 		src.Dimension,
 		sections,
 		entities,
 		options,
 	)
-	applyBiomes(src, result)
+	applyBiomes(resources.Biomes, src, result)
 	if err != nil {
 		result.Diagnostics = append(result.Diagnostics, converter.Diagnostic{Kind: converter.NBTError, Err: err})
 	}
@@ -160,7 +182,7 @@ func ConvertChunkWithOptions(src *cellerbedrock.Chunk, extra []nbt.Compound, opt
 	if actorErr != nil {
 		result.Diagnostics = append(result.Diagnostics, converter.Diagnostic{Kind: converter.NBTError, Err: actorErr})
 	}
-	convertActors(result, append(list, extra...))
+	convertActors(resources.Entities, resources.Items, result, append(list, extra...))
 	return result, nil
 }
 
@@ -181,11 +203,11 @@ func chunkActors(src *cellerbedrock.Chunk) ([]nbt.Compound, error) {
 	return list, nil
 }
 
-func convertActors(result *converter.JavaChunk, list []nbt.Compound) {
+func convertActors(entities *entities.Table, itemResources *conversiondata.BedrockToJavaItems, result *converter.JavaChunk, list []nbt.Compound) {
 	// 未知标识按名称合并计数；已知但跳过或数据不完整的实体不算错误。
 	unknown := make(map[string]int)
 	for _, source := range list {
-		entity, known := actors.ConvertWithReport(source, result.ReportUnknownItem)
+		entity, known := actors.ConvertWithReport(entities, itemResources, source, result.ReportUnknownItem)
 		if entity != nil {
 			result.Entities = append(result.Entities, entity)
 			continue
@@ -208,7 +230,7 @@ func convertActors(result *converter.JavaChunk, list []nbt.Compound) {
 	}
 }
 
-func convertSections(
+func convertSections(resources *conversiondata.BedrockToJavaBlockEntities,
 	pos celler.ChunkPos,
 	dimension int32,
 	sections []*cellerbedrock.Section,
@@ -226,7 +248,7 @@ func convertSections(
 		if cached, exists := cache[source]; exists {
 			return cached.state
 		}
-		state, aligned, ok := blockstate.ToJavaWithSource(source.State)
+		state, aligned, ok := blockstate.ToJavaWithSource(resources.Items.Blocks, source.State)
 		if !ok {
 			state = air
 		}
@@ -265,7 +287,7 @@ func convertSections(
 		}
 		result.Sections[y] = &converter.JavaSection{Blocks: blocks, Biomes: plainsBiomes}
 	}
-	entityCells := convertEntities(
+	entityCells := convertEntities(resources,
 		entities,
 		result,
 		sources,
@@ -281,7 +303,7 @@ func convertSections(
 	return result
 }
 
-func convertEntities(
+func convertEntities(resources *conversiondata.BedrockToJavaBlockEntities,
 	entities []nbt.Compound,
 	result *converter.JavaChunk,
 	sources map[int32]*cellerbedrock.Section,
@@ -338,7 +360,7 @@ func convertEntities(
 			result.Diagnostics[diagnostic].Count++
 			continue
 		}
-		output, err := rule(blockentities.Input{
+		output, err := rule(resources, blockentities.Input{
 			Base:              base,
 			Source:            entity,
 			LocalPos:          [3]uint8{local.X, local.Y, local.Z},

@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"neomega-converter-core/conversiondata"
 
 	"celler"
 	cellerbedrock "celler/bedrock"
-	"neomega-converter-core"
+	converter "neomega-converter-core"
 	"neomega-converter-core/be2je"
 	"neomega-converter-core/be2je/items"
 	nbt "neomega-nbt/presets/v1"
@@ -38,7 +39,7 @@ type Converted struct {
 	cache *CachedSource
 }
 
-func NewConverted(read ReadChunk, options Options, actors ...ReadActors) *Converted {
+func NewConverted(resources *conversiondata.BedrockToJavaChunk, read ReadChunk, options Options, actors ...ReadActors) *Converted {
 	// 来源内容在实例存活期间保持稳定；重新打开或修改来源后创建新实例。
 	load := func(
 		ctx context.Context,
@@ -59,7 +60,7 @@ func NewConverted(read ReadChunk, options Options, actors ...ReadActors) *Conver
 		if len(actors) > 0 {
 			extra, actorErr = actors[0](ctx, pos)
 		}
-		converted, err := be2je.ConvertChunkWithOptions(raw, extra, be2je.ConvertOptions{FrameItemResolver: options.FrameItemResolver})
+		converted, err := be2je.ConvertChunkWithOptions(resources, raw, extra, be2je.ConvertOptions{FrameItemResolver: options.FrameItemResolver})
 		if err != nil {
 			return nil, err
 		}

@@ -1,6 +1,7 @@
 package jukebox
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"neomega-blocks/ir"
@@ -35,7 +36,7 @@ func TestConvert(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := Convert(blockentities.Input{Base: test.base, Source: test.source})
+			got, err := Convert(testresources.BedrockToJavaItems(), blockentities.Input{Base: test.base, Source: test.source})
 			if err != nil {
 				t.Fatal(err)
 			}

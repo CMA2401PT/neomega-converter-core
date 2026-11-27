@@ -1,6 +1,7 @@
 package furnace
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"neomega-converter-core/je2be/blockentities"
@@ -8,7 +9,7 @@ import (
 )
 
 func TestConvert(t *testing.T) {
-	got, err := Convert(blockentities.Input{
+	got, err := Convert(testresources.JavaToBedrockItems(), blockentities.Input{
 		SourceState: `minecraft:blast_furnace ["facing"="north","lit"="false"]`,
 		Base:        `minecraft:blast_furnace []`,
 		Source: nbt.Compound{

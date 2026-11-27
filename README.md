@@ -5,6 +5,10 @@
 一根区块柱子的水平范围是 16×16，内部按高度分成 16×16×16 的 section。
 本模块依赖方块、NBT 与存档基础库，不依赖渲染器或 fixer；邻接属性修复由应用层组合。
 
+应用把资源目录传给 `conversiondata.NewLoader(files)`，再选择这次调用需要的主题。加载器只读该主题依赖的文件，并让同一目录的多个资源组共享只读索引。转换函数直接接收具体的表或资源组。应用已有查询对象时，也可以直接构造[资源组](conversiondata/resources.go)。
+
+例如，`loader.BedrockToJavaItems()` 装配 Bedrock 物品表、旧物品调色板和方块转换能力，可以直接传给 `be2je/items.ConvertItem`。只读旗帜图案时，`loader.Patterns()` 只打开 `patterns.json.gz`。需要完整区块转换时选择 `loader.BedrockToJavaChunk()` 或 `loader.JavaToBedrockChunk()`。
+
 ## 整体结构
 
 格式虽多，每一种转换都是同样的三段：读源，得到目标版本的一根柱子，再写成目标的原生记录。
@@ -53,52 +57,52 @@ mcworld ────────── structure ──────────�
 ```text
 能力                                          输入 → 输出
 # 跨版本翻译：只处理内存中的数据
-be2je.ConvertState(state)                   单个 Bedrock 状态 → Java 状态, ok
-items.ConvertItem(item)                     Bedrock 物品 compound → Java 物品 compound 或 nil
-be2je.ConvertBlockEntity(id, Input)         单格方块实体 → Java 状态 + 可选方块实体 / 实体, ok, err
-be2je.ConvertSection(pos, dim, ...)         单个 Bedrock section + 方块实体 → JavaChunk
-be2je.ConvertChunk(chunk)                   Bedrock 整根柱子 → JavaChunk, err
-be2je.ConvertChunkWithActors(chunk, actors) 同上并追加 digp 实体 → JavaChunk, err
-je2be.ConvertChunk(pos, dim, chunk)         Java 整根柱子 → BedrockChunk, err
-je2be.ConvertChunkWithActors(pos, dim, chunk, actors)  同上并追加实体
+be2je.ConvertState(blocks, state)                   单个 Bedrock 状态 → Java 状态, ok
+items.ConvertItem(itemResources, item)                     Bedrock 物品 compound → Java 物品 compound 或 nil
+be2je.ConvertBlockEntity(blockEntityResources, id, Input)         单格方块实体 → Java 状态 + 可选方块实体 / 实体, ok, err
+be2je.ConvertSection(blockEntityResources, pos, dim, ...)         单个 Bedrock section + 方块实体 → JavaChunk
+be2je.ConvertChunk(chunkResources, chunk)                   Bedrock 整根柱子 → JavaChunk, err
+be2je.ConvertChunkWithActors(chunkResources, chunk, actors) 同上并追加 digp 实体 → JavaChunk, err
+je2be.ConvertChunk(chunkResources, pos, dim, chunk)         Java 整根柱子 → BedrockChunk, err
+je2be.ConvertChunkWithActors(chunkResources, pos, dim, chunk, actors)  同上并追加实体
 
 # 写成原生记录：不关心数据来源
 javaout.Encode(chunk, height)               JavaChunk → 压缩好的地形与实体 region 记录
 javaout.Chunk / Entities                    JavaChunk → Java 区块 / Java 实体文档
 javaout.NewLevelData()                      Java 新世界的 level.dat 内容
-bedrockout.EncodeChunk(chunk)               BedrockChunk → Bedrock 数据库记录
+bedrockout.EncodeChunk(biomes, chunk)               BedrockChunk → Bedrock 数据库记录
 bedrockout.NewBatch(world, newWorld)        按 8 MiB 批次提交编码好的柱子
 bedrockout.NewLevelData()                   Bedrock level.dat 的版本字段
 
 # 整图转换
-be2je/export.ConvertLevel(level)            Bedrock level.dat → Java level.dat
-be2je/export.ConvertWorld(src, dst, opts)   Bedrock 存档 → Java 存档，不跑 fixer
-je2be/export.ConvertLevel(document)         Java level.dat → Bedrock level.dat
-je2be/export.ConvertWorld(src, dst, opts)   Java 存档 → Bedrock 存档
-structure.ConvertFile(ctx, input, output, options...)  结构文件 → 原生 Java／Bedrock 存档目录；拒绝覆盖非空目录
+be2je/export.ConvertLevel(blocks, biomes, level)            Bedrock level.dat → Java level.dat
+be2je/export.ConvertWorld(chunkResources, src, dst, opts)   Bedrock 存档 → Java 存档，不跑 fixer
+je2be/export.ConvertLevel(java2BedrockBlockCvt, biomes, document)         Java level.dat → Bedrock level.dat
+je2be/export.ConvertWorld(chunkResources, src, dst, opts)   Java 存档 → Bedrock 存档
+structure.ConvertFile(ctx, structureResources, input, output, options...)  结构文件 → 原生 Java／Bedrock 存档目录；拒绝覆盖非空目录
 
 # 按坐标读取
-be2je/adapt.NewConverted(read, opts)        按坐标读取 Bedrock 柱子 → 缓存的 JavaChunk
+be2je/adapt.NewConverted(chunkResources, read, opts)        按坐标读取 Bedrock 柱子 → 缓存的 JavaChunk
 ```
 
 两个方向不共用方块实体 Input。Java → Bedrock 的字段差异和逐项文档见
 [je2be/NBT.md](je2be/NBT.md)。
 
-`ConvertState` 内部使用 `neomega-blocks/presets/block-converts/v1` 的两个函数。
+`ConvertState` 使用应用提供的同侧升级器和跨侧转换器。
 Bedrock → Java 的三个粒度共用同一套实现：`ConvertSection` 和 `ConvertChunk`
 只差在输入是已解码的单个 section 还是整根柱子的原始记录。
 
 ### 单个方块状态
 
 存档里的状态可能来自任意 Bedrock 版本，而 Java 转出表只认目标版本的状态。
-所以转换分两步：`ConvertFromBedrock` 先把旧方块名、旧属性和缺失的属性对齐到目标版本，`ConvertToJava` 再转成 Java。
+所以转换分两步：`blocks.Updater.Convert` 先把旧方块名、旧属性和缺失的属性对齐到目标版本，`blocks.Bedrock2JavaBlockCvt.Convert` 再转成 Java。
 `be2je.ConvertState` 就是这两步，本模块的区块转换、花盆规则和物品转换都经过它。
 
 ```text
-ConvertState(state.Tidy()) → (java, ok)
-  内部：nemc = ConvertFromBedrock(state)；java = ConvertToJava(nemc)
-  目标集合：NEMC 调色板（参考 Bedrock 1.21.50，共 15156 个状态），全部能转出
-  输出：Java 1.21.4 的完整状态，已经 tidy
+ConvertState(blocks, state.Tidy()) → (java, ok)
+  内部：aligned = blocks.Updater.Convert(state)；java = blocks.Bedrock2JavaBlockCvt.Convert(aligned)
+  目标集合：升级器使用的 Bedrock 目标状态全集
+  输出：所选 Java 版本的完整状态，已经 tidy
   ok=false：方块名不认识；或属性值不在取值域内，例如 weirdo_direction=99
   降级（ok=true）：
     缺少的属性补默认值        oak_stairs []          → 朝东的直楼梯
@@ -117,12 +121,12 @@ ConvertState(state.Tidy()) → (java, ok)
 ### items.ConvertItem：单个物品
 
 ```text
-items.ConvertItem(bedrockItem) → javaItem 或 nil
+items.ConvertItem(itemResources, bedrockItem) → javaItem 或 nil
   支持：方块物品，Java 物品 ID 取转出的 Java 方块名；变体按以下顺序确定
           1. 物品带 Block compound（name + states）时用它
           2. 否则按 Name + 顶层 Damage 查 legacy data value
           3. 都失败时只用 Name，取默认状态
-        非方块物品：按 (Name, 顶层 Damage) 查 third_party 的物品表，缺失时回退 data 0
+        非方块物品：按 (Name, 顶层 Damage) 查调用方提供的物品表，缺失时回退 data 0
         旧名兼容：scute → turtle_scute、record_* → music_disc_*
         potion / splash_potion / lingering_potion、药水箭（arrow 且 Damage>0）
         written_book（标题、作者、代数、书页）、writable_book（书页原文）
@@ -150,8 +154,7 @@ items.ConvertItem(bedrockItem) → javaItem 或 nil
         dyed_color 只写 rgb，不写 show_in_tooltip
 ```
 
-物品名表与生物群系表由 [third_party](third_party/README.md) 从上游生成并内嵌。
-调用方只需要调用这些入口，不需要知道表的来源与版本；换版本时只改 `third_party`。
+物品转换使用应用传入的物品表。背包中的块物品还会使用同一套转换资源中的方块查询。
 
 ### 方块实体规则：单格
 
@@ -159,7 +162,7 @@ items.ConvertItem(bedrockItem) → javaItem 或 nil
 `be2je.ConvertBlockEntity` 按 id 从注册表选规则。
 
 ```text
-ConvertBlockEntity(id, Input{Base, SourceState, Source, LocalPos, WorldPos, Dimension})
+ConvertBlockEntity(blockEntityResources, id, Input{Base, SourceState, Source, LocalPos, WorldPos, Dimension})
     → (Result{State, BlockEntity, Entity}, ok, err)
   Base 是已转换的 Java 状态，规则在它的基础上改名或改属性
   SourceState 是对齐到目标 Bedrock 版本的源状态，供 Java 状态里已经没有的属性使用（展示框朝向）
@@ -195,8 +198,8 @@ chest、sign、banner 和容器类规则产出 Java 方块实体，只有 item_f
 ### be2je.ConvertChunk：整根柱子（阶段 1）
 
 ```text
-ConvertChunk(*cellerbedrock.Chunk) → (*JavaChunk, err)
-ConvertSection(pos, dim, *cellerbedrock.Section, []blockEntity) → *JavaChunk
+ConvertChunk(chunkResources, *cellerbedrock.Chunk) → (*JavaChunk, err)
+ConvertSection(blockEntityResources, pos, dim, *cellerbedrock.Section, []blockEntity) → *JavaChunk
   第 0 层：按调色板条目做 ConvertState，失败的条目输出空气
   方块实体：对上表注册的 id 调用规则，产出的方块实体坐标改写为世界坐标，实体进 Entities
   第 1 层：water / flowing_water 让最终状态附带 waterlogged="true"
@@ -247,7 +250,7 @@ ConvertWorld(bedrockWorld, javaWorld, {Dimensions, Strict, IncludeUnfinished}) �
 `Report` 与反向的 `je2be/export.Report` 都用 `converter.FailedChunk` 列失败柱子，用 `converter.DiagnosticSummary` 汇总诊断：按种类合计，再按未知状态、未知物品、不支持的方块实体名称细分。`converter.TopCounts` 取其中影响最大的几项，补映射时从这里开始。两个方向的报告共用同一种诊断格式，往返转换后可以直接对照。
 
 ```text
-ConvertLevel(Level) → (level.dat, LevelReport)
+ConvertLevel(blocks, biomes, Level) → (level.dat, LevelReport)
   从 javaout.NewLevelData 的新世界出发，覆盖 Bedrock 里有的字段：
     LevelName、SpawnX/Y/Z/SpawnRotation、RandomSeed、GameType、Difficulty、
     IsHardcore、commandsAllowed、Time/currentTick、LastPlayed（秒转毫秒）、
@@ -263,7 +266,7 @@ ConvertLevel(Level) → (level.dat, LevelReport)
 
 ## 结构文件写成原生存档
 
-`structure.ConvertFile(ctx, input, output)` 将没有区块索引的结构转成可以随机读取的世界。它直接从解压流接收 NBT 数组，把连续相同值合并为游程，再按小片区重排并写出区块。游程就是“值及其连续重复次数”。整个过程不创建与结构体积等大的数组，也不同时保留全图区块。
+`structure.ConvertFile(ctx, structureResources, input, output)` 将没有区块索引的结构转成可以随机读取的世界。它直接从解压流接收 NBT 数组，把连续相同值合并为游程，再按小片区重排并写出区块。游程就是“值及其连续重复次数”。整个过程不创建与结构体积等大的数组，也不同时保留全图区块。
 
 | 输入 | 输出 | 数据处理 |
 |---|---|---|
@@ -345,7 +348,7 @@ section 解码失败通过 `error` 返回。
 
 ## 为浏览应用准备来源
 
-多个浏览器需要相同的路径识别、结构转换、维度选择和关闭顺序，所以这些能力集中在 `worldinput`。`worldinput.Open(ctx, Options)` 接收目录、`level.dat`、Java PackFS 或六种结构文件，返回拥有句柄的 `Source` 和来源描述。结构转换成功后打开原生世界；已有非空输出目录直接尝试复用，无法识别为世界时返回错误并保留目录。
+多个浏览器需要相同的路径识别、结构转换、维度选择和关闭顺序，所以这些能力集中在 `worldinput`。`worldinput.Open(ctx, loader.Schema, loader.Structure, options)` 接收目录、`level.dat`、Java PackFS 或六种结构文件，按识别出的输入类型调用相应的资源加载函数，并返回拥有句柄的 `Source` 和来源描述。结构转换成功后打开原生世界；已有非空输出目录直接尝试复用，无法识别为世界时返回错误并保留目录。
 
 `Options.StructureRoot` 留空时将结构转换到源文件旁。指定目录后，所有结构按去掉扩展名的文件名在该目录下写出或复用；不区分同名文件的来源目录。原生世界与 PackFS 不受影响。
 
@@ -378,13 +381,27 @@ PackFS 使用 `OpenReadOnly`，可读取无写权限的容器，打开和关闭�
 返回的调色板、NBT、诊断都按只读共享，调用方修改前先复制所需部分。
 需要邻接修复时，将 `Converted` 交给外层的 `neomega-converter/adapt.NewFixed`。
 
-## 运行示例
+## 生成并使用资源
 
-使用 Go 1.25.5，在父工作区根目录运行：
+只查一种映射时，应用可以单独生成和加载那张表。生成规则在 `resourcegen/<主题>`，查询代码在 `mapping/<主题>`。四个可运行的示例分别演示[物品](examples/items/main.go)、[群系](examples/biomes/main.go)、[旗帜图案](examples/patterns/main.go)和[实体](examples/entities/main.go)。
+
+在本模块目录执行以下命令，先生成群系表，再用它查询 Bedrock 编号 1。
 
 ```sh
-go run ./neomega-converter-core/examples/convert-chunk
+cd examples/biomes
+go generate
+go run .
 ```
+
+完整转换还需要方块表。在本模块目录执行以下命令可生成区块示例需要的所有资源。
+
+```sh
+cd examples/convert-chunk
+go generate
+go run .
+```
+
+感谢 GeyserMC/mappings 提供跨版本物品和群系对应关系，感谢 pmmp/BedrockData 提供 Bedrock 群系编号、旗帜代码和实体名。版本选择和本地生成方法见[生成说明](resourcegen/README.md)，完整许可见 [NOTICE](resourcegen/NOTICE.md)。
 
 [完整示例](examples/convert-chunk/main.go) 在内存中构造蓝床与含水台阶，不需要已有存档。输出包含蓝床状态与带 `waterlogged="true"` 的台阶状态；可恢复的问题另从 `Diagnostics` 读取。
 

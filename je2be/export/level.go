@@ -2,13 +2,15 @@ package export
 
 import (
 	"encoding/json"
+	"neomega-blocks/blockconv"
+	"neomega-converter-core/mapping/biomes"
 
 	cellerbedrock "celler/bedrock"
 	"neomega-blocks/ir"
-	converts "neomega-blocks/presets/block-converts/v1"
+
 	"neomega-converter-core/bedrockout"
 	"neomega-converter-core/mapping"
-	tables "neomega-converter-core/third_party"
+
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -18,7 +20,7 @@ type LevelReport struct {
 }
 
 // ConvertLevel 把 Java 的 level.dat 转成 Bedrock 的 level.dat。
-func ConvertLevel(document nbt.Document) (cellerbedrock.Level, LevelReport) {
+func ConvertLevel(blocks *blockconv.BlockConverter, biomes *biomes.Table, document nbt.Document) (cellerbedrock.Level, LevelReport) {
 	data, _ := document.Value["Data"].(nbt.Compound)
 	report := LevelReport{}
 	root := bedrockout.NewLevelData()
@@ -59,7 +61,7 @@ func ConvertLevel(document nbt.Document) (cellerbedrock.Level, LevelReport) {
 
 	root["Generator"] = int32(1)
 	root["GenerateStructures"] = int8(1)
-	if flat, ok := flatWorld(data); ok {
+	if flat, ok := flatWorld(blocks, biomes, data); ok {
 		root["Generator"] = int32(2)
 		root["FlatWorldLayers"] = flat
 	}
@@ -97,7 +99,7 @@ type flatWorldData struct {
 }
 
 // flatWorld 把 Java 的 flat 生成器还原成 Bedrock 的 FlatWorldLayers JSON。
-func flatWorld(data nbt.Compound) (string, bool) {
+func flatWorld(blocks *blockconv.BlockConverter, biomes *biomes.Table, data nbt.Compound) (string, bool) {
 	settings, ok := data["WorldGenSettings"].(nbt.Compound)
 	if !ok {
 		return "", false
@@ -120,7 +122,7 @@ func flatWorld(data nbt.Compound) (string, bool) {
 	}
 	out := flatWorldData{}
 	if biome, ok := flat["biome"].(string); ok {
-		if id, ok := tables.BedrockBiome(biome); ok {
+		if id, ok := biomes.BedrockBiome(biome); ok {
 			out.BiomeID = id
 		}
 	}
@@ -128,7 +130,7 @@ func flatWorld(data nbt.Compound) (string, bool) {
 	for _, layer := range layers {
 		java, _ := layer["block"].(string)
 		name := java
-		if state, ok := converts.ConvertFromJava(ir.IRBlock(java + " []")); ok {
+		if state, ok := blocks.Convert(ir.IRBlock(java + " []")); ok {
 			name = state.NameWithNameSpace()
 		}
 		height, _ := numberOf(layer["height"])

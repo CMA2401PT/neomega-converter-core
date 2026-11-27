@@ -1,13 +1,17 @@
 // Package java 把 Java 存档转换为 Bedrock。
 //
 // 和 bedrock 包命名一致：包名是输入版本，输出是另一个版本。
-// 方块状态经 neomega-blocks 的 ConvertFromJava 转成 NEMC/Bedrock 状态；
+// 方块状态经 Java2BedrockBlockCvt.Convert 转成 NEMC/Bedrock 状态；
 // 本包负责调色板、含水层、群系和 diagnostics。
 package je2be
 
 import (
 	"fmt"
 	"maps"
+	"neomega-blocks/blockconv"
+	"neomega-converter-core/bedrockout"
+	"neomega-converter-core/conversiondata"
+	"neomega-converter-core/mapping/biomes"
 	"sort"
 
 	"celler"
@@ -15,8 +19,8 @@ import (
 	cellerjava "celler/java"
 	"celler/layer_storage"
 	"neomega-blocks/ir"
-	converts "neomega-blocks/presets/block-converts/v1"
-	"neomega-converter-core"
+
+	converter "neomega-converter-core"
 	javaactors "neomega-converter-core/je2be/actors"
 	"neomega-converter-core/je2be/blockentities"
 	"neomega-converter-core/je2be/blockentities/banner"
@@ -33,50 +37,66 @@ import (
 	"neomega-converter-core/je2be/blockentities/mob_spawner"
 	"neomega-converter-core/je2be/blockentities/shulker_box"
 	"neomega-converter-core/je2be/blockentities/sign"
-	tables "neomega-converter-core/third_party"
+
 	nbt "neomega-nbt/presets/v1"
 )
 
 // Java 方块实体 id → Bedrock 规则。
-var entityRules = map[string]blockentities.ConvertFunc{
-	chest.ID:                  chest.Convert,
-	chest.TrappedID:           chest.Convert,
-	furnace.ID:                furnace.Convert,
-	furnace.BlastID:           furnace.Convert,
-	furnace.SmokerID:          furnace.Convert,
-	banner.ID:                 banner.Convert,
-	sign.ID:                   sign.Convert,
-	sign.HangingID:            sign.Convert,
-	shulker_box.ID:            shulker_box.Convert,
-	jukebox.ID:                jukebox.Convert,
-	lectern.ID:                lectern.Convert,
-	brewing_stand.ID:          brewing_stand.Convert,
-	beacon.ID:                 beacon.Convert,
-	mob_spawner.ID:            mob_spawner.Convert,
-	campfire.ID:               campfire.Convert,
-	"minecraft:soul_campfire": campfire.Convert,
-	command_block.ID:          command_block.Convert,
-	end_gateway.ID:            end_gateway.Convert,
-	decorated_pot.ID:          decorated_pot.Convert,
+type entityRule func(*conversiondata.JavaToBedrockBlockEntities, blockentities.Input) (blockentities.Result, error)
+
+// plainRule 让只处理 NBT 的规则直接使用源数据。
+func plainRule(fn blockentities.ConvertFunc) entityRule {
+	return func(_ *conversiondata.JavaToBedrockBlockEntities, in blockentities.Input) (blockentities.Result, error) {
+		return fn(in)
+	}
 }
 
-// Bedrock 1.21.50 的方块状态版本编码：1 << 24 | 21 << 16 | 50 << 8。
-// 目标版本比它旧的游戏会升级调色板条目；不要写成比目标游戏新的版本。
-const bedrockBlockVersion int32 = 1<<24 | 21<<16 | 50<<8
+// itemRule 只向容器或展示物品规则传入物品资源。
+func itemRule(fn func(*conversiondata.JavaToBedrockItems, blockentities.Input) (blockentities.Result, error)) entityRule {
+	return func(r *conversiondata.JavaToBedrockBlockEntities, in blockentities.Input) (blockentities.Result, error) {
+		return fn(r.Items, in)
+	}
+}
+
+var entityRules = map[string]entityRule{
+	chest.ID:         itemRule(chest.Convert),
+	chest.TrappedID:  itemRule(chest.Convert),
+	furnace.ID:       itemRule(furnace.Convert),
+	furnace.BlastID:  itemRule(furnace.Convert),
+	furnace.SmokerID: itemRule(furnace.Convert),
+	banner.ID: func(r *conversiondata.JavaToBedrockBlockEntities, in blockentities.Input) (blockentities.Result, error) {
+		return banner.Convert(r.Patterns, in)
+	},
+	sign.ID:          plainRule(sign.Convert),
+	sign.HangingID:   plainRule(sign.Convert),
+	shulker_box.ID:   itemRule(shulker_box.Convert),
+	jukebox.ID:       itemRule(jukebox.Convert),
+	lectern.ID:       itemRule(lectern.Convert),
+	brewing_stand.ID: itemRule(brewing_stand.Convert),
+	beacon.ID:        plainRule(beacon.Convert),
+	mob_spawner.ID: func(r *conversiondata.JavaToBedrockBlockEntities, in blockentities.Input) (blockentities.Result, error) {
+		return mob_spawner.Convert(r.Entities, in)
+	},
+	campfire.ID:               itemRule(campfire.Convert),
+	"minecraft:soul_campfire": itemRule(campfire.Convert),
+	command_block.ID:          plainRule(command_block.Convert),
+	end_gateway.ID:            plainRule(end_gateway.Convert),
+	decorated_pot.ID:          itemRule(decorated_pot.Convert),
+}
 
 // 目标 subchunk 版本；celler 的 Encode 支持 1、8、9。
 const sectionVersion byte = 9
 
 var (
-	airBlock   = cellerbedrock.Block{State: ir.IRBlock("minecraft:air []"), Version: bedrockBlockVersion}
+	airBlock   = cellerbedrock.Block{State: ir.IRBlock("minecraft:air []"), Version: bedrockout.BlockVersion}
 	waterBlock = cellerbedrock.Block{
 		State:   ir.IRBlock(`minecraft:water ["liquid_depth"=0]`),
-		Version: bedrockBlockVersion,
+		Version: bedrockout.BlockVersion,
 	}
 )
 
 // ConvertChunk 把一根 Java 柱子转成 Bedrock 中间结果。
-func ConvertChunk(pos celler.ChunkPos, dimension int32, src *cellerjava.Chunk) (*converter.BedrockChunk, error) {
+func ConvertChunk(resources *conversiondata.JavaToBedrockChunk, pos celler.ChunkPos, dimension int32, src *cellerjava.Chunk) (*converter.BedrockChunk, error) {
 	result := &converter.BedrockChunk{
 		Pos:       pos,
 		Dimension: dimension,
@@ -100,9 +120,9 @@ func ConvertChunk(pos celler.ChunkPos, dimension int32, src *cellerjava.Chunk) (
 		if section.Blocks == nil {
 			continue
 		}
-		result.Sections[y] = convertSection(section, unknown)
+		result.Sections[y] = convertSection(resources.Items.Java2BedrockBlockCvt, resources.Biomes, section, unknown)
 	}
-	convertBlockEntities(src, result, sources, dimension)
+	convertBlockEntities(resources.JavaToBedrockBlockEntities, src, result, sources, dimension)
 
 	// 未知状态按名称排序，保证重复转换得到相同诊断顺序。
 	states := make([]ir.IRBlock, 0, len(unknown))
@@ -122,18 +142,18 @@ func ConvertChunk(pos celler.ChunkPos, dimension int32, src *cellerjava.Chunk) (
 }
 
 // ConvertChunkWithActors 在方块转换之后追加实体列表（来自 Java 的 entities region）。
-func ConvertChunkWithActors(pos celler.ChunkPos, dimension int32, src *cellerjava.Chunk, actors []nbt.Compound) (*converter.BedrockChunk, error) {
-	result, err := ConvertChunk(pos, dimension, src)
+func ConvertChunkWithActors(resources *conversiondata.JavaToBedrockChunk, pos celler.ChunkPos, dimension int32, src *cellerjava.Chunk, actors []nbt.Compound) (*converter.BedrockChunk, error) {
+	result, err := ConvertChunk(resources, pos, dimension, src)
 	if err != nil {
 		return nil, err
 	}
 	unknown := make(map[string]int)
 	for _, source := range actors {
 		if javaactors.IsItemFrame(source) {
-			placeItemFrame(result, source, result.ReportUnknownItem)
+			placeItemFrame(resources.Items, result, source, result.ReportUnknownItem)
 			continue
 		}
-		converted, known := javaactors.ConvertAll(source, result.ReportUnknownItem)
+		converted, known := javaactors.ConvertAll(resources.Entities, resources.Items, source, result.ReportUnknownItem)
 		if len(converted) == 0 {
 			if known {
 				continue
@@ -164,7 +184,7 @@ func ConvertChunkWithActors(pos celler.ChunkPos, dimension int32, src *cellerjav
 }
 
 // convertBlockEntities 把 Java 的 block_entities 列表转成 Bedrock 方块实体。
-func convertBlockEntities(src *cellerjava.Chunk, result *converter.BedrockChunk, sources map[int32]*cellerjava.Section, dimension int32) {
+func convertBlockEntities(resources *conversiondata.JavaToBedrockBlockEntities, src *cellerjava.Chunk, result *converter.BedrockChunk, sources map[int32]*cellerjava.Section, dimension int32) {
 	documents, issues, err := src.BlockEntities()
 	if err != nil {
 		result.Diagnostics = append(result.Diagnostics, converter.Diagnostic{Kind: converter.NBTError, Err: err})
@@ -202,12 +222,12 @@ func convertBlockEntities(src *cellerjava.Chunk, result *converter.BedrockChunk,
 		}
 		local := layer_storage.At(pos.X, pos.Y, pos.Z)
 		javaState := section.Blocks.Get(local)
-		base, ok, _ := convertBlock(javaState)
+		base, ok, _ := convertBlock(resources.Items.Java2BedrockBlockCvt, javaState)
 		if !ok {
 			// 未知方块已经计入 unknown_block，不再重复报实体规则错误。
 			continue
 		}
-		output, err := rule(blockentities.Input{
+		output, err := rule(resources, blockentities.Input{
 			SourceState: javaState,
 			Base:        base.State,
 			Source:      document.NBT,
@@ -227,7 +247,7 @@ func convertBlockEntities(src *cellerjava.Chunk, result *converter.BedrockChunk,
 		}
 		if state != base.State {
 			if target := result.Sections[pos.Y>>4]; target != nil && len(target.Layers) > 0 {
-				target.Layers[0].Set(local, cellerbedrock.Block{State: state.Tidy(), Version: bedrockBlockVersion})
+				target.Layers[0].Set(local, cellerbedrock.Block{State: state.Tidy(), Version: bedrockout.BlockVersion})
 			}
 		}
 		if output.BlockEntity != nil {
@@ -238,7 +258,7 @@ func convertBlockEntities(src *cellerjava.Chunk, result *converter.BedrockChunk,
 	}
 }
 
-func convertSection(section *cellerjava.Section, unknown map[ir.IRBlock]uint64) *converter.BedrockSection {
+func convertSection(blocks *blockconv.BlockConverter, biomes *biomes.Table, section *cellerjava.Section, unknown map[ir.IRBlock]uint64) *converter.BedrockSection {
 	palette := section.Blocks.GetUsedPalette()
 	// 先数每个源调色板条目占了多少格，未知方块按格数上报。
 	counts := make([]uint64, len(palette))
@@ -250,7 +270,7 @@ func convertSection(section *cellerjava.Section, unknown map[ir.IRBlock]uint64) 
 	waterlogged := make([]bool, len(palette))
 	hasWater := false
 	for index, state := range palette {
-		block, ok, wet := convertBlock(state)
+		block, ok, wet := convertBlock(blocks, state)
 		converted[index] = block
 		waterlogged[index] = wet
 		hasWater = hasWater || wet
@@ -278,18 +298,18 @@ func convertSection(section *cellerjava.Section, unknown map[ir.IRBlock]uint64) 
 		}
 		layers = append(layers, water)
 	}
-	return &converter.BedrockSection{Layers: layers, Biomes: convertBiomes(section.Biomes)}
+	return &converter.BedrockSection{Layers: layers, Biomes: convertBiomes(biomes, section.Biomes)}
 }
 
 // convertBlock 去掉 Java 的 waterlogged 扩展属性，再转成 Bedrock 状态。
 // 未知状态返回空气；第二个返回值表示是否转换成功，第三个表示含水。
-func convertBlock(state ir.IRBlock) (block cellerbedrock.Block, ok bool, waterlogged bool) {
+func convertBlock(blocks *blockconv.BlockConverter, state ir.IRBlock) (block cellerbedrock.Block, ok bool, waterlogged bool) {
 	stripped, wet := stripWaterlogged(state)
-	converted, ok := converts.ConvertFromJava(stripped)
+	converted, ok := blocks.Convert(stripped)
 	if !ok {
 		return airBlock, false, wet
 	}
-	return cellerbedrock.Block{State: converted.Tidy(), Version: bedrockBlockVersion}, true, wet
+	return cellerbedrock.Block{State: converted.Tidy(), Version: bedrockout.BlockVersion}, true, wet
 }
 
 func stripWaterlogged(state ir.IRBlock) (ir.IRBlock, bool) {
@@ -312,15 +332,15 @@ func stripWaterlogged(state ir.IRBlock) (ir.IRBlock, bool) {
 
 // convertBiomes 把 Java 的 4×4×4 群系样本复制成 Bedrock 的 16³ 数组。
 // 没有群系字段的 section 全部写 plains。
-func convertBiomes(biomes *[64]string) *layer_storage.Palette[int32] {
-	palette := layer_storage.MakePaletteStorage(bedrockBiome("minecraft:plains"))
+func convertBiomes(table *biomes.Table, biomes *[64]string) *layer_storage.Palette[int32] {
+	palette := layer_storage.MakePaletteStorage(bedrockBiome(table, "minecraft:plains"))
 	if biomes == nil {
 		return palette
 	}
 	for y4 := 0; y4 < 4; y4++ {
 		for z4 := 0; z4 < 4; z4++ {
 			for x4 := 0; x4 < 4; x4++ {
-				id := bedrockBiome(biomes[y4<<4|z4<<2|x4])
+				id := bedrockBiome(table, biomes[y4<<4|z4<<2|x4])
 				for dy := 0; dy < 4; dy++ {
 					for dz := 0; dz < 4; dz++ {
 						for dx := 0; dx < 4; dx++ {
@@ -334,11 +354,11 @@ func convertBiomes(biomes *[64]string) *layer_storage.Palette[int32] {
 	return palette
 }
 
-func bedrockBiome(java string) int32 {
-	if id, ok := tables.BedrockBiome(java); ok {
+func bedrockBiome(table *biomes.Table, java string) int32 {
+	if id, ok := table.BedrockBiome(java); ok {
 		return id
 	}
-	if id, ok := tables.BedrockBiome("minecraft:plains"); ok {
+	if id, ok := table.BedrockBiome("minecraft:plains"); ok {
 		return id
 	}
 	return 1

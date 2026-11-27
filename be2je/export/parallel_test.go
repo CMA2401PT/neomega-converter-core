@@ -3,6 +3,7 @@ package export_test
 import (
 	"context"
 	"errors"
+	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
@@ -55,7 +56,7 @@ func TestParallelWorldConversionsPreserveContents(t *testing.T) {
 		}
 		defer world.Close()
 		javaWorlds[i] = world
-		forwardReports[i], err = forward.ConvertWorld(source, world, forward.ConvertOptions{Dimensions: dimensions, Workers: workers})
+		forwardReports[i], err = forward.ConvertWorld(testresources.BedrockToJavaChunk(), source, world, forward.ConvertOptions{Dimensions: dimensions, Workers: workers})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -93,7 +94,7 @@ func TestParallelWorldConversionsPreserveContents(t *testing.T) {
 		}
 		defer target.Close()
 		targets[i] = target
-		reverseReports[i], err = reverse.ConvertWorld(javaWorlds[i], target, reverse.ConvertOptions{Dimensions: dimensions, Workers: workers, NewWorld: true})
+		reverseReports[i], err = reverse.ConvertWorld(testresources.JavaToBedrockChunk(), javaWorlds[i], target, reverse.ConvertOptions{Dimensions: dimensions, Workers: workers, NewWorld: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -154,11 +155,11 @@ func TestParallelWorldConversionsPreserveContents(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err = forward.ConvertWorld(source, javaWorlds[0], forward.ConvertOptions{Context: ctx})
+	_, err = forward.ConvertWorld(testresources.BedrockToJavaChunk(), source, javaWorlds[0], forward.ConvertOptions{Context: ctx})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	_, err = reverse.ConvertWorld(javaWorlds[0], targets[0], reverse.ConvertOptions{Context: ctx})
+	_, err = reverse.ConvertWorld(testresources.JavaToBedrockChunk(), javaWorlds[0], targets[0], reverse.ConvertOptions{Context: ctx})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}

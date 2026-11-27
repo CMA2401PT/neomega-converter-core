@@ -8,8 +8,7 @@ import (
 )
 
 func TestConvert(t *testing.T) {
-	got, err := Convert(blockentities.Input{
-		Base: "minecraft:command_block []",
+	got, err := Convert(blockentities.Input{Base: "minecraft:command_block []",
 		Source: nbt.Compound{
 			"Command": "say hi", "auto": int8(1), "powered": int8(0),
 			"TrackOutput": int8(1), "SuccessCount": int32(3),

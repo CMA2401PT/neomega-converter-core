@@ -1,6 +1,7 @@
 package brewing_stand
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"neomega-converter-core/be2je/blockentities"
@@ -8,7 +9,7 @@ import (
 )
 
 func TestConvert(t *testing.T) {
-	got, err := Convert(blockentities.Input{
+	got, err := Convert(testresources.BedrockToJavaItems(), blockentities.Input{
 		Base: "minecraft:brewing_stand []",
 		Source: nbt.Compound{
 			"Items": []nbt.Compound{

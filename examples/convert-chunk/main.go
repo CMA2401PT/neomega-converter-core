@@ -1,10 +1,15 @@
-// 从工作区根目录运行：go run ./neomega-converter-core/examples/convert-chunk
+// 在本目录先运行 go generate，再运行 go run .
 // 在内存中构造蓝床与含水台阶，展示整根区块转换及诊断读取。
 package main
 
+//go:generate python3 generate.py --out generated
+
 import (
+	"flag"
 	"fmt"
 	"log"
+	"neomega-converter-core/conversiondata"
+	"os"
 
 	"celler"
 	cellerbedrock "celler/bedrock"
@@ -16,6 +21,13 @@ import (
 )
 
 func main() {
+	directory := flag.String("resources", "generated", "转换资源目录")
+	flag.Parse()
+	resources, err := conversiondata.NewLoader(os.DirFS(*directory)).BedrockToJavaChunk()
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	// 1. 区块坐标 (0,0)、主世界维度 0；section Y=0 覆盖世界高度 0..15。
 	// 条目版本与 section 编码版本是两回事；前者随方块保存，后者决定字节布局。
 	const blockVersion int32 = 18168865
@@ -61,8 +73,8 @@ func main() {
 	}
 	// 4. error 表示整根柱子不能转换；Diagnostics 保存仍能输出时的可恢复问题。
 	var converted *converter.JavaChunk
-	var err error
-	converted, err = be2je.ConvertChunk(source)
+
+	converted, err = be2je.ConvertChunk(resources, source)
 	if err != nil {
 		log.Fatal(err)
 	}

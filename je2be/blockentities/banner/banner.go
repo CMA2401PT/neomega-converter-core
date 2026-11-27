@@ -2,17 +2,18 @@
 package banner
 
 import (
+	"neomega-converter-core/mapping/patterns"
 	"strings"
 
 	"neomega-converter-core/je2be/blockentities"
 	"neomega-converter-core/mapping"
-	tables "neomega-converter-core/third_party"
+
 	nbt "neomega-nbt/presets/v1"
 )
 
 const ID = "minecraft:banner"
 
-func Convert(input blockentities.Input) (blockentities.Result, error) {
+func Convert(table *patterns.Table, input blockentities.Input) (blockentities.Result, error) {
 	entity := nbt.Compound{"id": "Banner", "Type": int32(0)}
 	// Java 颜色在方块名里；Bedrock 的 Base 是 0 黑..15 白。
 	color := strings.TrimSuffix(strings.TrimSuffix(input.SourceState.ShortName(), "_wall_banner"), "_banner")
@@ -24,10 +25,7 @@ func Convert(input blockentities.Input) (blockentities.Result, error) {
 		list, _ := nbt.Compounds(raw)
 		for _, layer := range list {
 			name, _ := layer["pattern"].(string)
-			code, ok := tables.BannerPatternCode(name)
-			if !ok {
-				code, ok = mapping.ExtraBannerPatterns[name]
-			}
+			code, ok := table.BannerPatternCode(name)
 			if !ok {
 				continue
 			}

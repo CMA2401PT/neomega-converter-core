@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"neomega-blocks/blockconv"
+	"neomega-converter-core/conversiondata"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -50,7 +52,7 @@ type Source struct {
 }
 
 // Open 先准备结构输出，再打开所选维度，失败时释放已经取得的句柄。
-func Open(ctx context.Context, options Options) (_ *Source, err error) {
+func Open(ctx context.Context, loadSchema func() (blockconv.Schema, error), loadStructure func() (*conversiondata.Structure, error), options Options) (_ *Source, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -75,7 +77,11 @@ func Open(ctx context.Context, options Options) (_ *Source, err error) {
 		source.Info.ReusedStructure = len(entries) > 0
 		if !source.Info.ReusedStructure {
 			start := time.Now()
-			if _, err := structure.ConvertFile(ctx, input.Path, directory, options.Structure); err != nil {
+			structures, err := loadStructure()
+			if err != nil {
+				return nil, err
+			}
+			if _, err := structure.ConvertFile(ctx, structures, input.Path, directory, options.Structure); err != nil {
 				return nil, err
 			}
 			seconds := time.Since(start).Seconds()
@@ -135,6 +141,10 @@ func Open(ctx context.Context, options Options) (_ *Source, err error) {
 		source.Bedrock = reads
 		source.close = func() error { reads.Close(); return world.Close() }
 	} else {
+		legacyJavaBlockCvt, err := loadSchema()
+		if err != nil {
+			return nil, err
+		}
 		var world *java.World
 		var container *packfs.PackFS
 		if input.Kind == "pack" {
@@ -143,9 +153,9 @@ func Open(ctx context.Context, options Options) (_ *Source, err error) {
 				return nil, err
 			}
 			source.close = container.Close
-			world, err = java.Open(container, java.Options{ReadOnly: true, MaxOpenRegions: 16})
+			world, err = java.Open(container, java.Options{LegacyJavaBlockCvt: legacyJavaBlockCvt, ReadOnly: true, MaxOpenRegions: 16})
 		} else {
-			world, err = java.OpenDirectory(input.Path, java.Options{ReadOnly: true, MaxOpenRegions: 16})
+			world, err = java.OpenDirectory(input.Path, java.Options{LegacyJavaBlockCvt: legacyJavaBlockCvt, ReadOnly: true, MaxOpenRegions: 16})
 		}
 		if err != nil {
 			return nil, err

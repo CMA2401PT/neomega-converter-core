@@ -1,10 +1,9 @@
 package items
 
 import (
-	"reflect"
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
-	"neomega-converter-core/mapping"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -51,7 +50,7 @@ func TestConvertItem(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got := ConvertItem(decode(t, test.src), nil)
+			got := ConvertItem(testresources.JavaToBedrockItems(), decode(t, test.src), nil)
 			if got == nil {
 				t.Fatal("item skipped")
 			}
@@ -66,10 +65,10 @@ func TestConvertItem(t *testing.T) {
 func TestConvertItemFailures(t *testing.T) {
 	var reported []string
 	report := func(name string) { reported = append(reported, name) }
-	if got := ConvertItem(nbt.Compound{"id": "minecraft:not_a_real_item", "count": int32(1)}, report); got != nil {
+	if got := ConvertItem(testresources.JavaToBedrockItems(), nbt.Compound{"id": "minecraft:not_a_real_item", "count": int32(1)}, report); got != nil {
 		t.Fatalf("unknown item converted: %v", got)
 	}
-	if got := ConvertItem(nbt.Compound{"id": "minecraft:stone", "count": int32(0)}, report); got != nil {
+	if got := ConvertItem(testresources.JavaToBedrockItems(), nbt.Compound{"id": "minecraft:stone", "count": int32(0)}, report); got != nil {
 		t.Fatalf("empty stack converted: %v", got)
 	}
 	if len(reported) != 1 || reported[0] != "minecraft:not_a_real_item" {
@@ -78,12 +77,12 @@ func TestConvertItemFailures(t *testing.T) {
 }
 
 func TestPotionIndexMatches(t *testing.T) {
-	index, ok := mapping.PotionIndex("minecraft:healing")
+	index, ok := testresources.Items().PotionIndex("minecraft:healing")
 	if !ok || index != 21 {
 		t.Fatalf("PotionIndex(healing) = %d, %v", index, ok)
 	}
-	if !reflect.DeepEqual(mapping.Potions[index], "healing") {
-		t.Fatalf("potion table: %v", mapping.Potions[index])
+	if name, found := testresources.Items().PotionName(index); !found || name != "healing" {
+		t.Fatalf("potion table: %v", name)
 	}
 }
 

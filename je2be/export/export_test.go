@@ -1,6 +1,7 @@
 package export
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"celler"
@@ -8,7 +9,7 @@ import (
 	cellerjava "celler/java"
 	"celler/layer_storage"
 	"neomega-blocks/ir"
-	"neomega-converter-core"
+	converter "neomega-converter-core"
 	"neomega-converter-core/bedrockout"
 	"neomega-converter-core/je2be"
 	nbt "neomega-nbt/presets/v1"
@@ -38,12 +39,12 @@ func openBedrock(t *testing.T) *cellerbedrock.World {
 }
 
 func TestWriteChunk(t *testing.T) {
-	converted, err := je2be.ConvertChunk(celler.ChunkPos{}, 0, javaChestChunk(t))
+	converted, err := je2be.ConvertChunk(testresources.JavaToBedrockChunk(), celler.ChunkPos{}, 0, javaChestChunk(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	world := openBedrock(t)
-	if err := bedrockout.WriteChunk(world, converted); err != nil {
+	if err := bedrockout.WriteChunk(testresources.Biomes(), world, converted); err != nil {
 		t.Fatal(err)
 	}
 	back, err := world.ReadChunk(0, celler.ChunkPos{})
@@ -81,7 +82,7 @@ func TestConvertLevel(t *testing.T) {
 		"raining": int8(1), "thundering": int8(0), "rainTime": int32(10), "thunderTime": int32(20),
 		"GameRules": nbt.Compound{"keepInventory": "true", "randomTickSpeed": int32(5)},
 	}}}
-	level, report := ConvertLevel(document)
+	level, report := ConvertLevel(testresources.Java2BedrockBlockCvt(), testresources.Biomes(), document)
 	if level.Version != 10 {
 		t.Fatalf("version: %d", level.Version)
 	}
@@ -121,7 +122,7 @@ func TestConvertWorld(t *testing.T) {
 	}
 	defer reader.Close()
 	target := openBedrock(t)
-	report, err := ConvertWorld(reader, target, ConvertOptions{})
+	report, err := ConvertWorld(testresources.JavaToBedrockChunk(), reader, target, ConvertOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +135,7 @@ func TestConvertWorld(t *testing.T) {
 }
 
 func TestWriteChunkActors(t *testing.T) {
-	converted, err := je2be.ConvertChunk(celler.ChunkPos{}, 0, javaChestChunk(t))
+	converted, err := je2be.ConvertChunk(testresources.JavaToBedrockChunk(), celler.ChunkPos{}, 0, javaChestChunk(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +144,7 @@ func TestWriteChunkActors(t *testing.T) {
 		NBT: nbt.Compound{"identifier": "minecraft:zombie"},
 	}}
 	world := openBedrock(t)
-	if err := bedrockout.WriteChunk(world, converted); err != nil {
+	if err := bedrockout.WriteChunk(testresources.Biomes(), world, converted); err != nil {
 		t.Fatal(err)
 	}
 	documents, err := world.ReadChunkActors(0, celler.ChunkPos{})

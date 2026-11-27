@@ -1,10 +1,11 @@
 package be2je
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	cellerbedrock "celler/bedrock"
-	"neomega-converter-core"
+	converter "neomega-converter-core"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -20,7 +21,7 @@ func TestEntityRecords(t *testing.T) {
 	}
 	source.Records[string([]byte{cellerbedrock.TagEntities})] = encoded
 
-	got, err := ConvertChunk(source)
+	got, err := ConvertChunk(testresources.BedrockToJavaChunk(), source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +44,7 @@ func TestEntityRecords(t *testing.T) {
 
 func TestConvertChunkWithActors(t *testing.T) {
 	source := biomeChunk(t, 0)
-	got, err := ConvertChunkWithActors(source, []nbt.Compound{{
+	got, err := ConvertChunkWithActors(testresources.BedrockToJavaChunk(), source, []nbt.Compound{{
 		"identifier": "minecraft:item", "Pos": []float32{0, 1, 0},
 	}})
 	if err != nil {
@@ -56,7 +57,7 @@ func TestConvertChunkWithActors(t *testing.T) {
 
 func TestUnknownItemInActor(t *testing.T) {
 	source := biomeChunk(t, 0)
-	got, err := ConvertChunkWithActors(source, []nbt.Compound{{
+	got, err := ConvertChunkWithActors(testresources.BedrockToJavaChunk(), source, []nbt.Compound{{
 		"identifier": "minecraft:item", "Pos": []float32{0, 1, 0},
 		"Item": nbt.Compound{"Name": "minecraft:not_a_real_item", "Count": int8(1)},
 	}})

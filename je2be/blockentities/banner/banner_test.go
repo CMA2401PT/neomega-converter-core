@@ -1,6 +1,7 @@
 package banner
 
 import (
+	"neomega-converter-core/mapping/patterns"
 	"testing"
 
 	"neomega-converter-core/je2be/blockentities"
@@ -8,7 +9,11 @@ import (
 )
 
 func TestConvert(t *testing.T) {
-	got, err := Convert(blockentities.Input{
+	table := patterns.New(patterns.Data{Reverse: []patterns.ReverseEntry{
+		{Java: "minecraft:border", Code: "bo"},
+		{Java: "minecraft:globe", Code: "glb"},
+	}})
+	got, err := Convert(table, blockentities.Input{
 		SourceState: `minecraft:red_wall_banner ["facing"="north"]`,
 		Base:        `minecraft:red_wall_banner []`,
 		Source: nbt.Compound{

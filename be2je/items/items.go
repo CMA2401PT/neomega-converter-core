@@ -1,33 +1,27 @@
 package items
 
 import (
+	"neomega-converter-core/conversiondata"
 	"strings"
 
 	"neomega-blocks/ir"
-	converts "neomega-blocks/presets/block-converts/v1"
+
 	"neomega-converter-core/be2je/internal/blockstate"
 	"neomega-converter-core/be2je/internal/textcomponent"
-	"neomega-converter-core/mapping"
-	tables "neomega-converter-core/third_party"
+
 	nbt "neomega-nbt/presets/v1"
 )
 
-// Bedrock 在更新中改过少数物品名，旧存档仍可能带旧名。
-// 只列出改名后 Java 侧没有同名的条目；其余名字交给生成表处理。
-var bedrockRenames = map[string]string{
-	"minecraft:scute": "minecraft:turtle_scute",
-}
-
 // ConvertItem 把一个 Bedrock 物品 compound 转成 Java 物品 compound。
 // 无法转换时返回 nil，调用方跳过整个物品。
-func ConvertItem(src nbt.Compound) nbt.Compound {
-	return ConvertItemReported(src, nil)
+func ConvertItem(resources *conversiondata.BedrockToJavaItems, src nbt.Compound) nbt.Compound {
+	return ConvertItemReported(resources, src, nil)
 }
 
 // ConvertItemReported 与 ConvertItem 相同，但转换失败时把物品名交给 report。
 // report 可以为 nil；空气、空名字和非正数量不算失败，不报告。
-func ConvertItemReported(src nbt.Compound, report func(name string)) nbt.Compound {
-	return ConvertItemWithResolver(src, report, nil)
+func ConvertItemReported(resources *conversiondata.BedrockToJavaItems, src nbt.Compound, report func(name string)) nbt.Compound {
+	return ConvertItemWithResolver(resources, src, report, nil)
 }
 
 // IDResolver may replace the resolved ID for a caller's target item registry.
@@ -37,7 +31,7 @@ type IDResolver func(source nbt.Compound, javaID string, blockItem bool) (string
 
 // ConvertItemWithResolver retains the normal component validation and failure
 // reporting while allowing a version-specific ID choice. Nil keeps legacy behavior.
-func ConvertItemWithResolver(src nbt.Compound, report func(name string), resolver IDResolver) nbt.Compound {
+func ConvertItemWithResolver(resources *conversiondata.BedrockToJavaItems, src nbt.Compound, report func(name string), resolver IDResolver) nbt.Compound {
 	name, _ := src["Name"].(string)
 	count, _ := src["Count"].(int8)
 	if name == "" || name == "minecraft:air" || count <= 0 {
@@ -48,7 +42,7 @@ func ConvertItemWithResolver(src nbt.Compound, report func(name string), resolve
 		tag = nbt.Compound{}
 	}
 	aux, _ := number(src["Damage"])
-	javaID, blockItem := resolveID(src, name, aux)
+	javaID, blockItem := resolveID(resources, src, name, aux)
 	if resolver != nil {
 		javaID, blockItem = resolver(src, javaID, blockItem)
 	}
@@ -56,7 +50,7 @@ func ConvertItemWithResolver(src nbt.Compound, report func(name string), resolve
 		notify(report, name)
 		return nil
 	}
-	comps, ok := components(tag, javaID, aux, blockItem)
+	comps, ok := components(resources, tag, javaID, aux, blockItem)
 	if !ok {
 		notify(report, name)
 		return nil
@@ -73,25 +67,16 @@ func ConvertItemWithResolver(src nbt.Compound, report func(name string), resolve
 
 // resolveID 先用方块表解释块物品，再处理表里的物品名。
 // 块物品优先走 neomega-blocks，避免同一种方块出现两套命名。
-func resolveID(src nbt.Compound, name string, aux int32) (javaID string, blockItem bool) {
-	if block, ok := itemBlock(src, name, aux); ok {
+func resolveID(resources *conversiondata.BedrockToJavaItems, src nbt.Compound, name string, aux int32) (javaID string, blockItem bool) {
+	if block, ok := itemBlock(resources, src, name, aux); ok {
 		return block.NameWithNameSpace(), true
 	}
 	// 药水箭在 Bedrock 里仍是普通箭加 Damage，生成表只保存了普通箭。
 	if shortName(name) == "arrow" && aux > 0 {
 		return "minecraft:tipped_arrow", false
 	}
-	if renamed, ok := bedrockRenames[name]; ok {
-		name = renamed
-	}
-	if java, ok := tables.Item(name, aux); ok {
+	if java, ok := resources.Items.Item(name, aux); ok {
 		return java, false
-	}
-	// 唱片在旧 Bedrock 存档里叫 record_*，Java 侧是 music_disc_*。
-	if record, ok := strings.CutPrefix(name, "minecraft:record_"); ok {
-		if java, ok := tables.Item("minecraft:music_disc_"+record, aux); ok {
-			return java, false
-		}
 	}
 	// 表里没有的名字仍按已知类型兜底，换表前后行为保持稳定。
 	switch shortName(name) {
@@ -103,7 +88,7 @@ func resolveID(src nbt.Compound, name string, aux int32) (javaID string, blockIt
 
 // components 组装 Java 1.21.4 的物品组件。第二个返回值为 false 表示数据非法，
 // 调用方应丢弃整个物品，避免留下不完整的堆叠。
-func components(tag nbt.Compound, javaID string, aux int32, blockItem bool) (nbt.Compound, bool) {
+func components(resources *conversiondata.BedrockToJavaItems, tag nbt.Compound, javaID string, aux int32, blockItem bool) (nbt.Compound, bool) {
 	comps := nbt.Compound{}
 	switch shortName(javaID) {
 	case "potion", "splash_potion", "lingering_potion", "tipped_arrow":
@@ -111,10 +96,11 @@ func components(tag nbt.Compound, javaID string, aux int32, blockItem bool) (nbt
 		if shortName(javaID) == "tipped_arrow" {
 			index--
 		}
-		if index < 0 || int(index) >= len(mapping.Potions) || mapping.Potions[index] == "decay" {
+		potion, ok := resources.Items.PotionName(index)
+		if !ok || potion == "decay" {
 			return nil, false
 		}
-		comps["minecraft:potion_contents"] = nbt.Compound{"potion": "minecraft:" + mapping.Potions[index]}
+		comps["minecraft:potion_contents"] = nbt.Compound{"potion": "minecraft:" + potion}
 	}
 
 	if raw, exists := tag["ench"]; exists {
@@ -126,10 +112,11 @@ func components(tag nbt.Compound, javaID string, aux int32, blockItem bool) (nbt
 		for _, enchant := range enchants {
 			id, idOK := enchant["id"].(int16)
 			level, levelOK := enchant["lvl"].(int16)
-			if !idOK || !levelOK || id < 0 || int(id) >= len(mapping.Enchantments) {
+			enchantment, known := resources.Items.EnchantmentName(id)
+			if !idOK || !levelOK || !known {
 				return nil, false
 			}
-			levels["minecraft:"+mapping.Enchantments[id]] = int32(level)
+			levels["minecraft:"+enchantment] = int32(level)
 		}
 		if len(levels) > 0 {
 			// 附魔书的附魔存放在 stored_enchantments，普通物品用 enchantments。
@@ -185,7 +172,7 @@ func components(tag nbt.Compound, javaID string, aux int32, blockItem bool) (nbt
 		}
 		container := make([]nbt.Compound, 0, len(nested))
 		for _, item := range nested {
-			converted := ConvertItem(item)
+			converted := ConvertItem(resources, item)
 			if converted == nil {
 				continue
 			}
@@ -200,7 +187,7 @@ func components(tag nbt.Compound, javaID string, aux int32, blockItem bool) (nbt
 	return comps, true
 }
 
-func itemBlock(src nbt.Compound, name string, aux int32) (ir.IRBlock, bool) {
+func itemBlock(resources *conversiondata.BedrockToJavaItems, src nbt.Compound, name string, aux int32) (ir.IRBlock, bool) {
 	// Block 保存了明确的变体；缺少它时才解释 aux，最后用名称补齐默认状态。
 	block, _ := src["Block"].(nbt.Compound)
 	blockName, nameOK := block["name"].(string)
@@ -212,14 +199,14 @@ func itemBlock(src nbt.Compound, name string, aux int32) (ir.IRBlock, bool) {
 		source, err = ir.NewIRBlockFromGo(blockName, states)
 		ok = err == nil
 	} else {
-		source, ok = converts.BedrockDataValueToBlock(name, uint32(aux))
+		source, ok = resources.LegacyPalette.BedrockDataValueToBlock(name, uint32(aux))
 	}
 	if ok {
-		if converted, ok := blockstate.ToJava(source); ok {
+		if converted, ok := blockstate.ToJava(resources.Blocks, source); ok {
 			return converted, true
 		}
 	}
-	return blockstate.ToJava(ir.IRBlock(name + " []"))
+	return blockstate.ToJava(resources.Blocks, ir.IRBlock(name+" []"))
 }
 
 func bookContent(tag nbt.Compound, written bool) nbt.Compound {

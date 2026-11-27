@@ -3,6 +3,7 @@ package structure
 import (
 	"context"
 	"fmt"
+	"neomega-converter-core/conversiondata"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,13 +61,14 @@ func WorldDirectory(path string) string { return strings.TrimSuffix(path, filepa
 // job 是一次转换的上下文：输入、暂存目录、发布目标、进度和共用状态。
 // convert 只写 staging；成功后 staging/world 才改名成 output。
 type job struct {
-	ctx     context.Context
-	input   string
-	staging string
-	output  string
-	name    string
-	opts    Options
-	report  func(Progress)
+	resources *conversiondata.Structure
+	ctx       context.Context
+	input     string
+	staging   string
+	output    string
+	name      string
+	opts      Options
+	report    func(Progress)
 	// spool 只在 Java 结构下存在；Bedrock 结构按自己的布局直接写区块。
 	spool *blockSpool
 	// spawn 是 convert 算出的出生点，写出存档时使用。
@@ -75,7 +77,7 @@ type job struct {
 
 // ConvertFile 流式读取结构并生成原生存档。输出为空时使用源文件旁的同名目录。
 // 已有非空目录不会覆盖；转换成功前只写临时目录，失败不留下半成品世界。
-func ConvertFile(ctx context.Context, input, output string, options ...Options) (Result, error) {
+func ConvertFile(ctx context.Context, resources *conversiondata.Structure, input, output string, options ...Options) (Result, error) {
 	opts := Options{}
 	if len(options) > 0 {
 		opts = options[0]
@@ -119,7 +121,7 @@ func ConvertFile(ctx context.Context, input, output string, options ...Options) 
 	if err = os.Mkdir(world, 0755); err != nil {
 		return result, err
 	}
-	current := &job{
+	current := &job{resources: resources,
 		ctx:     ctx,
 		input:   input,
 		staging: staging,

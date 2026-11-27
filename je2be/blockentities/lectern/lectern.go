@@ -2,6 +2,7 @@
 package lectern
 
 import (
+	"neomega-converter-core/conversiondata"
 	"neomega-converter-core/je2be/blockentities"
 	"neomega-converter-core/je2be/items"
 	nbt "neomega-nbt/presets/v1"
@@ -9,10 +10,10 @@ import (
 
 const ID = "minecraft:lectern"
 
-func Convert(input blockentities.Input) (blockentities.Result, error) {
+func Convert(resources *conversiondata.JavaToBedrockItems, input blockentities.Input) (blockentities.Result, error) {
 	entity := nbt.Compound{"id": "Lectern"}
 	if raw, ok := input.Source["Book"].(nbt.Compound); ok {
-		if converted := items.ConvertItem(raw, input.ReportItem); converted != nil {
+		if converted := items.ConvertItem(resources, raw, input.ReportItem); converted != nil {
 			delete(converted, "Slot")
 			entity["book"] = converted
 			entity["hasBook"] = int8(1)

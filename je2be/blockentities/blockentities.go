@@ -19,6 +19,7 @@ func StateString(state ir.IRBlock, key string) (string, bool) {
 }
 
 type Input struct {
+
 	// SourceState 是 Java 源状态，规则用它读取 Java 专属属性（例如箱子的 type）。
 	SourceState ir.IRBlock
 	// Base 是已经转出的 Bedrock 状态，规则通常原样返回。

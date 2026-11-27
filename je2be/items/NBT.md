@@ -7,9 +7,9 @@ Java 1.21.4 的物品是 `{id, count, components}`；Bedrock 用 `Name`、`Count
 
 | Java | Bedrock |
 |---|---|
-| `id` | `Name`，经 `third_party` 的 `java_items` 反查 |
+| `id` | `Name`，经 物品表中的 Java 物品索引 反查 |
 | `count` | `Count`，Byte，超过 127 截断 |
-| 方块物品 | `Block{name, states, version}`，状态经 `ConvertFromJava` |
+| 方块物品 | `Block{name, states, version}`，状态经 `Java2BedrockBlockCvt.Convert` |
 | `minecraft:damage` | `tag.Damage` |
 | `minecraft:custom_name`、`lore` | `tag.display.Name`、`tag.display.Lore`，JSON 文本转 § |
 | `minecraft:enchantments` / `stored_enchantments` | `tag.ench` |

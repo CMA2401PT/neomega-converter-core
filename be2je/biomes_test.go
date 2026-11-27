@@ -1,6 +1,7 @@
 package be2je
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"celler"
@@ -32,7 +33,7 @@ func TestBiomes3D(t *testing.T) {
 	if err := chunk.SetBiomes3D(data); err != nil {
 		t.Fatal(err)
 	}
-	got, err := ConvertChunk(chunk)
+	got, err := ConvertChunk(testresources.BedrockToJavaChunk(), chunk)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func TestBiomes2D(t *testing.T) {
 	var data cellerbedrock.Biomes2D
 	data.Values[4] = 16 // 列 x=4、z=0，对 4×4 单元的 x=1 取样
 	chunk.SetBiomes2D(data)
-	got, err := ConvertChunk(chunk)
+	got, err := ConvertChunk(testresources.BedrockToJavaChunk(), chunk)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +71,7 @@ func TestBiomes2D(t *testing.T) {
 }
 
 func TestBiomesMissingUsePlains(t *testing.T) {
-	got, err := ConvertChunk(biomeChunk(t, 0))
+	got, err := ConvertChunk(testresources.BedrockToJavaChunk(), biomeChunk(t, 0))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,6 +2,7 @@
 package campfire
 
 import (
+	"neomega-converter-core/conversiondata"
 	"strconv"
 
 	"neomega-converter-core/je2be/blockentities"
@@ -10,9 +11,9 @@ import (
 
 const ID = "minecraft:campfire"
 
-func Convert(input blockentities.Input) (blockentities.Result, error) {
+func Convert(resources *conversiondata.JavaToBedrockItems, input blockentities.Input) (blockentities.Result, error) {
 	entity := nbt.Compound{"id": "Campfire"}
-	list, err := blockentities.Items(input)
+	list, err := blockentities.Items(resources, input)
 	if err != nil {
 		return blockentities.Result{}, err
 	}

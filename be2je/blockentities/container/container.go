@@ -4,6 +4,7 @@ package container
 
 import (
 	"fmt"
+	"neomega-converter-core/conversiondata"
 
 	"neomega-converter-core/be2je/blockentities"
 	"neomega-converter-core/be2je/internal/textcomponent"
@@ -14,7 +15,7 @@ import (
 
 // Items 转换 Bedrock 的 Items 列表，保留原槽位并跳过转不出的条目。
 // report 可以为 nil，转不出的物品名通过它上报。
-func Items(source nbt.Compound, report func(name string)) ([]nbt.Compound, error) {
+func Items(resources *conversiondata.BedrockToJavaItems, source nbt.Compound, report func(name string)) ([]nbt.Compound, error) {
 	raw, exists := source["Items"]
 	if !exists {
 		return []nbt.Compound{}, nil
@@ -25,7 +26,7 @@ func Items(source nbt.Compound, report func(name string)) ([]nbt.Compound, error
 	}
 	out := make([]nbt.Compound, 0, len(list))
 	for _, item := range list {
-		if converted := items.ConvertItemReported(item, report); converted != nil {
+		if converted := items.ConvertItemReported(resources, item, report); converted != nil {
 			out = append(out, converted)
 		}
 	}
@@ -33,8 +34,8 @@ func Items(source nbt.Compound, report func(name string)) ([]nbt.Compound, error
 }
 
 // Common 组装 Java 容器方块实体的公共字段。javaID 是目标 Java 方块实体 id。
-func Common(input blockentities.Input, javaID string) (nbt.Compound, error) {
-	list, err := Items(input.Source, input.ReportItem)
+func Common(resources *conversiondata.BedrockToJavaItems, input blockentities.Input, javaID string) (nbt.Compound, error) {
+	list, err := Items(resources, input.Source, input.ReportItem)
 	if err != nil {
 		return nil, err
 	}
@@ -55,9 +56,9 @@ func Common(input blockentities.Input, javaID string) (nbt.Compound, error) {
 func LootPath(path string) string { return mapping.LootTableToJava(path) }
 
 // Convert 生成“Java 方块实体 id 由调用方固定”的容器规则。
-func Convert(javaID string) blockentities.ConvertFunc {
-	return func(input blockentities.Input) (blockentities.Result, error) {
-		entity, err := Common(input, javaID)
+func Convert(javaID string) func(*conversiondata.BedrockToJavaItems, blockentities.Input) (blockentities.Result, error) {
+	return func(resources *conversiondata.BedrockToJavaItems, input blockentities.Input) (blockentities.Result, error) {
+		entity, err := Common(resources, input, javaID)
 		if err != nil {
 			return blockentities.Result{}, err
 		}

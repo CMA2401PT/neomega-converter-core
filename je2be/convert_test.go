@@ -1,6 +1,8 @@
 package je2be
 
 import (
+	"neomega-converter-core/bedrockout"
+	"neomega-converter-core/internal/testresources"
 	"strings"
 	"testing"
 
@@ -8,7 +10,7 @@ import (
 	cellerjava "celler/java"
 	"celler/layer_storage"
 	"neomega-blocks/ir"
-	"neomega-converter-core"
+	converter "neomega-converter-core"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -26,7 +28,7 @@ func TestConvertChunk(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := ConvertChunk(celler.ChunkPos{X: 1, Z: -2}, 0, chunk)
+	got, err := ConvertChunk(testresources.JavaToBedrockChunk(), celler.ChunkPos{X: 1, Z: -2}, 0, chunk)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +50,7 @@ func TestConvertChunk(t *testing.T) {
 	if strings.Contains(string(stairs.State), "waterlogged") {
 		t.Fatalf("waterlogged leaked into base: %s", stairs.State)
 	}
-	if stairs.Version != bedrockBlockVersion {
+	if stairs.Version != bedrockout.BlockVersion {
 		t.Fatalf("version = %d", stairs.Version)
 	}
 	if water.Get(layer_storage.At(0, 0, 0)).State.NameWithNameSpace() != "minecraft:water" {
@@ -79,7 +81,7 @@ func TestConvertChunkSkipsLightOnlySection(t *testing.T) {
 	if err := chunk.SetSection(&cellerjava.Section{Y: 0}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := ConvertChunk(celler.ChunkPos{}, 0, chunk)
+	got, err := ConvertChunk(testresources.JavaToBedrockChunk(), celler.ChunkPos{}, 0, chunk)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +100,7 @@ func TestConvertChunkBlockEntities(t *testing.T) {
 		"id": "minecraft:chest", "x": int32(0), "y": int32(0), "z": int32(0),
 		"Items": []nbt.Compound{{"id": "minecraft:diamond_sword", "count": int32(1), "Slot": int8(0)}},
 	}}
-	got, err := ConvertChunk(celler.ChunkPos{}, 0, chunk)
+	got, err := ConvertChunk(testresources.JavaToBedrockChunk(), celler.ChunkPos{}, 0, chunk)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +126,7 @@ func TestConvertChunkUnsupportedBlockEntity(t *testing.T) {
 	chunk.NBT.Value["block_entities"] = []nbt.Compound{{
 		"id": "minecraft:not_a_block_entity", "x": int32(0), "y": int32(0), "z": int32(0),
 	}}
-	got, err := ConvertChunk(celler.ChunkPos{}, 0, chunk)
+	got, err := ConvertChunk(testresources.JavaToBedrockChunk(), celler.ChunkPos{}, 0, chunk)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +147,7 @@ func TestConvertChunkWithActors(t *testing.T) {
 	if err := chunk.SetSection(&cellerjava.Section{Y: 0, Blocks: blocks}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := ConvertChunkWithActors(celler.ChunkPos{}, 0, chunk, []nbt.Compound{{
+	got, err := ConvertChunkWithActors(testresources.JavaToBedrockChunk(), celler.ChunkPos{}, 0, chunk, []nbt.Compound{{
 		"id": "minecraft:zombie", "Pos": []float64{0, 64, 0},
 	}})
 	if err != nil {
@@ -165,7 +167,7 @@ func TestConvertChunkItemFrame(t *testing.T) {
 	if err := chunk.SetSection(&cellerjava.Section{Y: 0, Blocks: blocks}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := ConvertChunkWithActors(celler.ChunkPos{}, 0, chunk, []nbt.Compound{
+	got, err := ConvertChunkWithActors(testresources.JavaToBedrockChunk(), celler.ChunkPos{}, 0, chunk, []nbt.Compound{
 		{
 			"id": "minecraft:item_frame", "block_pos": nbt.Array([]int32{2, 3, 4}), "Facing": int32(2),
 			"Item":         nbt.Compound{"id": "minecraft:filled_map", "count": int32(1)},

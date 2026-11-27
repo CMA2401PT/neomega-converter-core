@@ -3,6 +3,7 @@ package chest
 
 import (
 	"fmt"
+	"neomega-converter-core/conversiondata"
 
 	"neomega-converter-core/je2be/blockentities"
 )
@@ -18,8 +19,8 @@ var dirOffset = map[string][2]int32{
 }
 var clockwise = map[string]string{"north": "east", "east": "south", "south": "west", "west": "north"}
 
-func Convert(input blockentities.Input) (blockentities.Result, error) {
-	entity, err := blockentities.Common(input)
+func Convert(resources *conversiondata.JavaToBedrockItems, input blockentities.Input) (blockentities.Result, error) {
+	entity, err := blockentities.Common(resources, input)
 	if err != nil {
 		return blockentities.Result{}, err
 	}

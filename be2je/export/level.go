@@ -2,6 +2,8 @@ package export
 
 import (
 	"encoding/json"
+	"neomega-converter-core/conversiondata"
+	"neomega-converter-core/mapping/biomes"
 	"reflect"
 
 	cellerbedrock "celler/bedrock"
@@ -9,7 +11,7 @@ import (
 	"neomega-converter-core/be2je"
 	"neomega-converter-core/javaout"
 	"neomega-converter-core/mapping"
-	tables "neomega-converter-core/third_party"
+
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -20,7 +22,7 @@ type LevelReport struct {
 
 // ConvertLevel 把 Bedrock 的 level.dat 转成 Java 1.21.4 的 level.dat。
 // 只取两版含义一致的字段；取不到或类型不对时保留 Java 新世界的值，并记进报告。
-func ConvertLevel(level cellerbedrock.Level) (nbt.Document, LevelReport) {
+func ConvertLevel(blocks *conversiondata.BedrockToJavaBlocks, biomes *biomes.Table, level cellerbedrock.Level) (nbt.Document, LevelReport) {
 	source := level.NBT.Value
 	data := javaout.NewLevelData()
 	report := LevelReport{}
@@ -54,7 +56,7 @@ func ConvertLevel(level cellerbedrock.Level) (nbt.Document, LevelReport) {
 	if value, ok := numberOf(source["GenerateStructures"]); ok {
 		generate = value != 0
 	}
-	overworld, _ := flatGenerator(source)
+	overworld, _ := flatGenerator(blocks, biomes, source)
 	data["WorldGenSettings"] = javaout.WorldGenSettings(seed, generate, overworld)
 	return javaout.Level(data), report
 }
@@ -152,7 +154,7 @@ type flatLayers struct {
 
 // flatGenerator 把 Bedrock 的平坦世界设置转成 Java 的 flat 生成器。
 // 解析失败时返回 false，调用方退回普通噪声生成器。
-func flatGenerator(source nbt.Compound) (nbt.Compound, bool) {
+func flatGenerator(blocks *conversiondata.BedrockToJavaBlocks, biomes *biomes.Table, source nbt.Compound) (nbt.Compound, bool) {
 	generator, ok := numberOf(source["Generator"])
 	if !ok || generator != 2 {
 		return nil, false
@@ -168,13 +170,13 @@ func flatGenerator(source nbt.Compound) (nbt.Compound, bool) {
 	layers := make([]javaout.FlatLayer, 0, len(flat.BlockLayers))
 	for _, layer := range flat.BlockLayers {
 		name := namespaced(layer.BlockName)
-		if state, ok := be2je.ConvertState(ir.IRBlock(name + " []")); ok {
+		if state, ok := be2je.ConvertState(blocks, ir.IRBlock(name+" []")); ok {
 			name = state.NameWithNameSpace()
 		}
 		layers = append(layers, javaout.FlatLayer{Block: name, Height: layer.Count})
 	}
 	biome := "minecraft:plains"
-	if java, ok := tables.Biome(flat.BiomeID); ok {
+	if java, ok := biomes.Biome(flat.BiomeID); ok {
 		biome = java
 	}
 	return javaout.FlatGenerator(biome, layers), true

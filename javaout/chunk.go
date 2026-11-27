@@ -12,7 +12,7 @@ import (
 	nbt "neomega-nbt/presets/v1"
 )
 
-// 目标状态表对应 Java 1.21.4，区块、实体和世界元数据必须使用同一版本。
+// 本写出器序列化 Java 1.21.4 的原生格式，区块、实体和世界元数据必须使用同一版本。
 const (
 	DataVersion int32 = 4189
 	VersionName       = "1.21.4"

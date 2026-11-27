@@ -6,15 +6,17 @@ import (
 	"encoding/binary"
 	"hash/fnv"
 	"math"
+	"neomega-converter-core/conversiondata"
+	"neomega-converter-core/mapping/entities"
 	"slices"
 	"strings"
 
 	"neomega-blocks/ir"
-	converts "neomega-blocks/presets/block-converts/v1"
+
 	"neomega-converter-core/je2be/internal/textcomponent"
 	"neomega-converter-core/je2be/items"
 	"neomega-converter-core/mapping"
-	tables "neomega-converter-core/third_party"
+
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -43,8 +45,8 @@ func IsItemFrame(source nbt.Compound) bool {
 }
 
 // Convert 返回第一条实体，主要用于只需要单个结果的调用方和测试。
-func Convert(source nbt.Compound, report func(item string)) (nbt.Compound, [8]byte, bool) {
-	actors, known := ConvertAll(source, report)
+func Convert(entityTable *entities.Table, resources *conversiondata.JavaToBedrockItems, source nbt.Compound, report func(item string)) (nbt.Compound, [8]byte, bool) {
+	actors, known := ConvertAll(entityTable, resources, source, report)
 	if len(actors) == 0 {
 		return nil, [8]byte{}, known
 	}
@@ -52,15 +54,15 @@ func Convert(source nbt.Compound, report func(item string)) (nbt.Compound, [8]by
 }
 
 // ConvertAll 转换实体本身和 Passengers；known 表示父实体是否被识别。
-func ConvertAll(source nbt.Compound, report func(item string)) ([]Actor, bool) {
-	entity, id, known := convertOne(source, report)
+func ConvertAll(entityTable *entities.Table, resources *conversiondata.JavaToBedrockItems, source nbt.Compound, report func(item string)) ([]Actor, bool) {
+	entity, id, known := convertOne(entityTable, resources, source, report)
 	if entity == nil {
 		return nil, known
 	}
 	out := []Actor{{ID: id, NBT: entity}}
 	if passengers, ok := nbt.Compounds(source["Passengers"]); ok {
 		for _, passenger := range passengers {
-			children, childKnown := ConvertAll(passenger, report)
+			children, childKnown := ConvertAll(entityTable, resources, passenger, report)
 			if childKnown {
 				out = append(out, children...)
 			}
@@ -69,24 +71,24 @@ func ConvertAll(source nbt.Compound, report func(item string)) ([]Actor, bool) {
 	return out, true
 }
 
-func convertOne(source nbt.Compound, report func(item string)) (nbt.Compound, [8]byte, bool) {
+func convertOne(entityTable *entities.Table, resources *conversiondata.JavaToBedrockItems, source nbt.Compound, report func(item string)) (nbt.Compound, [8]byte, bool) {
 	identifier, _ := source["id"].(string)
 	short := strings.TrimPrefix(identifier, "minecraft:")
 	if short == "" {
 		return nil, [8]byte{}, false
 	}
-	if mapping.SkipEntity(short) {
+	if entityTable.SkipEntity(short) {
 		return nil, [8]byte{}, true
 	}
-	bedrockID := mapping.BedrockEntityID(short)
-	boatKind, boatVariant, isBoat := boat(short)
+	bedrockID := entityTable.BedrockEntityID(short)
+	boatKind, boatVariant, isBoat := boat(entityTable.BoatWoods, short)
 	chestItems := false
 	if isBoat {
 		bedrockID = boatKind
 		chestItems = strings.Contains(short, "_chest_")
 	} else if short == "chest_minecart" || short == "hopper_minecart" {
 		chestItems = true
-	} else if !tables.KnownEntity(bedrockID) {
+	} else if !entityTable.KnownEntity(bedrockID) {
 		return nil, [8]byte{}, false
 	}
 
@@ -170,7 +172,7 @@ func convertOne(source nbt.Compound, report func(item string)) (nbt.Compound, [8
 			}
 		}
 	}
-	if equipment, ok := equipmentOf(source, report); ok {
+	if equipment, ok := equipmentOf(resources, source, report); ok {
 		for key, value := range equipment {
 			entity[key] = value
 		}
@@ -215,7 +217,7 @@ func convertOne(source nbt.Compound, report func(item string)) (nbt.Compound, [8
 		entity["block_pos"] = paintingBlockPos(pos, int(facing), width, height)
 	case short == "item":
 		if raw, ok := source["Item"].(nbt.Compound); ok {
-			if converted := items.ConvertItem(raw, report); converted != nil {
+			if converted := items.ConvertItem(resources, raw, report); converted != nil {
 				delete(converted, "Slot")
 				entity["Item"] = converted
 			}
@@ -230,7 +232,7 @@ func convertOne(source nbt.Compound, report func(item string)) (nbt.Compound, [8
 				if properties, ok := raw["Properties"].(nbt.Compound); ok && len(properties) > 0 {
 					java, _ = ir.NewIRBlockFromGo(name, properties)
 				}
-				if state, ok := converts.ConvertFromJava(java); ok {
+				if state, ok := resources.Java2BedrockBlockCvt.Convert(java); ok {
 					entity["FallingBlock"] = nbt.Compound{
 						"name": state.NameWithNameSpace(), "states": state.States().GoMap(),
 					}
@@ -239,7 +241,7 @@ func convertOne(source nbt.Compound, report func(item string)) (nbt.Compound, [8
 		}
 	}
 	if chestItems {
-		if list, ok := chestItemList(source, report); ok {
+		if list, ok := chestItemList(resources, source, report); ok {
 			entity["ChestItems"] = list
 		}
 		if loot, ok := source["LootTable"].(string); ok && loot != "" {
@@ -256,21 +258,21 @@ func convertOne(source nbt.Compound, report func(item string)) (nbt.Compound, [8
 var horseColors = []string{"white", "creamy", "chestnut", "brown", "black", "gray", "darkbrown"}
 var horseMarks = []string{"none", "white_details", "white_fields", "white_dots", "black_dots"}
 
-func chestItemList(source nbt.Compound, report func(string)) ([]nbt.Compound, bool) {
+func chestItemList(resources *conversiondata.JavaToBedrockItems, source nbt.Compound, report func(string)) ([]nbt.Compound, bool) {
 	list, ok := nbt.Compounds(source["Items"])
 	if !ok {
 		return nil, false
 	}
 	out := make([]nbt.Compound, 0, len(list))
 	for _, item := range list {
-		if converted := items.ConvertItem(item, report); converted != nil {
+		if converted := items.ConvertItem(resources, item, report); converted != nil {
 			out = append(out, converted)
 		}
 	}
 	return out, true
 }
 
-func equipmentOf(source nbt.Compound, report func(item string)) (nbt.Compound, bool) {
+func equipmentOf(resources *conversiondata.JavaToBedrockItems, source nbt.Compound, report func(item string)) (nbt.Compound, bool) {
 	equipment := javaEquipment(source)
 	if equipment == nil {
 		return nil, false
@@ -286,7 +288,7 @@ func equipmentOf(source nbt.Compound, report func(item string)) (nbt.Compound, b
 			armor = append(armor, emptyEquipmentItem())
 			continue
 		}
-		converted := items.ConvertItem(item, report)
+		converted := items.ConvertItem(resources, item, report)
 		if converted == nil {
 			armor = append(armor, emptyEquipmentItem())
 			continue
@@ -303,7 +305,7 @@ func equipmentOf(source nbt.Compound, report func(item string)) (nbt.Compound, b
 		if !ok {
 			continue
 		}
-		converted := items.ConvertItem(item, report)
+		converted := items.ConvertItem(resources, item, report)
 		if converted == nil {
 			continue
 		}
@@ -355,7 +357,7 @@ func boolByte(value bool) int8 {
 	return 0
 }
 
-func boat(id string) (string, int32, bool) {
+func boat(woods []string, id string) (string, int32, bool) {
 	wood, kind, chest := "", "", false
 	switch {
 	case strings.HasSuffix(id, "_chest_raft"):
@@ -369,7 +371,7 @@ func boat(id string) (string, int32, bool) {
 	default:
 		return "", 0, false
 	}
-	index := slices.Index(mapping.BoatWoods, wood)
+	index := slices.Index(woods, wood)
 	if index < 0 {
 		return "", 0, false
 	}

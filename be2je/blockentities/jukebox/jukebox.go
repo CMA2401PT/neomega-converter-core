@@ -1,6 +1,7 @@
 package jukebox
 
 import (
+	"neomega-converter-core/conversiondata"
 	"strconv"
 
 	"neomega-blocks/ir"
@@ -11,14 +12,14 @@ import (
 
 const ID string = "Jukebox"
 
-func Convert(input blockentities.Input) (blockentities.Result, error) {
+func Convert(resources *conversiondata.BedrockToJavaItems, input blockentities.Input) (blockentities.Result, error) {
 	// 唱片是否存在由物品 compound 表达，基础状态只有默认值。
 	raw, hasRecord := input.Source["RecordItem"].(nbt.Compound)
 	states := input.Base.States().Set("has_record", strconv.FormatBool(hasRecord))
 	state := ir.IRBlock(input.Base.NameWithNameSpace() + " " + string(states)).Tidy()
 	entity := nbt.Compound{"id": "minecraft:jukebox"}
 	if hasRecord {
-		if converted := items.ConvertItemReported(raw, input.ReportItem); converted != nil {
+		if converted := items.ConvertItemReported(resources, raw, input.ReportItem); converted != nil {
 			delete(converted, "Slot")
 			entity["RecordItem"] = converted
 		}

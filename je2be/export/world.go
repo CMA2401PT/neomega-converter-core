@@ -5,12 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"neomega-converter-core/conversiondata"
 
 	"celler"
 	cellerbedrock "celler/bedrock"
 	cellerjava "celler/java"
 	"celler/java/region"
-	"neomega-converter-core"
+	converter "neomega-converter-core"
 	"neomega-converter-core/bedrockout"
 	"neomega-converter-core/internal/pipeline"
 	"neomega-converter-core/javaout"
@@ -44,7 +45,7 @@ const chunkTaskBytes = 64 * 1024 * 1024
 
 // ConvertWorld 串行读取独占的压缩记录，并行解码、转换和编码，再按源顺序批量写入。
 // 报告仅计入已提交的区块；Strict 失败前的结果仍会提交，取消时丢弃尚未提交的批次。
-func ConvertWorld(source *cellerjava.World, target *cellerbedrock.World, options ConvertOptions) (Report, error) {
+func ConvertWorld(resources *conversiondata.JavaToBedrockChunk, source *cellerjava.World, target *cellerbedrock.World, options ConvertOptions) (Report, error) {
 	report := Report{Chunks: make(map[int32]uint64), Diagnostics: converter.NewDiagnosticSummary()}
 	workers, err := pipeline.Workers(pipeline.Limit{
 		MemoryMiB: options.MemoryMiB,
@@ -90,7 +91,7 @@ func ConvertWorld(source *cellerjava.World, target *cellerbedrock.World, options
 				})
 			},
 			func(ctx context.Context, input javaInput) (bedrockOutput, error) {
-				return encodeJavaChunk(ctx, input, id)
+				return encodeJavaChunk(ctx, resources, input, id)
 			},
 			func(output bedrockOutput) error {
 				if output.convertErr != nil {
@@ -133,7 +134,7 @@ type bedrockOutput struct {
 }
 
 // encodeJavaChunk 独占源记录，在任务内展开 NBT 和方块，交付后只保留编码批次与诊断。
-func encodeJavaChunk(ctx context.Context, input javaInput, dimension int32) (bedrockOutput, error) {
+func encodeJavaChunk(ctx context.Context, resources *conversiondata.JavaToBedrockChunk, input javaInput, dimension int32) (bedrockOutput, error) {
 	out := bedrockOutput{pos: input.pos, convertErr: input.readErr}
 	if err := ctx.Err(); err != nil {
 		return out, err
@@ -146,7 +147,7 @@ func encodeJavaChunk(ctx context.Context, input javaInput, dimension int32) (bed
 		out.convertErr = err
 		return out, nil
 	}
-	chunk, err := cellerjava.DecodeChunk(data)
+	chunk, err := cellerjava.DecodeChunk(data, resources.Items.Schema)
 	if err != nil {
 		out.convertErr = err
 		return out, nil
@@ -169,7 +170,7 @@ func encodeJavaChunk(ctx context.Context, input javaInput, dimension int32) (bed
 		}
 		actorErr = err
 	}
-	converted, err := je2be.ConvertChunkWithActors(pos, dimension, chunk, actors)
+	converted, err := je2be.ConvertChunkWithActors(resources, pos, dimension, chunk, actors)
 	if err != nil {
 		out.convertErr = err
 		return out, nil
@@ -180,7 +181,7 @@ func encodeJavaChunk(ctx context.Context, input javaInput, dimension int32) (bed
 	out.diagnostics = converted.Diagnostics
 	out.entities = uint64(len(converted.Actors))
 	// 编码失败只影响这一根柱子，和转换失败一样交给写出侧按 Strict 处理。
-	out.encoded, out.convertErr = bedrockout.EncodeChunk(converted)
+	out.encoded, out.convertErr = bedrockout.EncodeChunk(resources.Biomes, converted)
 	return out, nil
 }
 

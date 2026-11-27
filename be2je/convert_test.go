@@ -2,6 +2,7 @@ package be2je
 
 import (
 	"encoding/json"
+	"neomega-converter-core/internal/testresources"
 	"os"
 	"testing"
 
@@ -9,7 +10,7 @@ import (
 	cellerbedrock "celler/bedrock"
 	"celler/layer_storage"
 	"neomega-blocks/ir"
-	"neomega-converter-core"
+	converter "neomega-converter-core"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -214,7 +215,7 @@ func fixtureChunk(t *testing.T, layers [][]ir.IRBlock, entities map[[3]uint8]str
 
 func convertFixture(t *testing.T, layers [][]ir.IRBlock, entities map[[3]uint8]string, y int32) *converter.JavaChunk {
 	t.Helper()
-	converted, err := ConvertChunk(fixtureChunk(t, layers, entities, y))
+	converted, err := ConvertChunk(testresources.BedrockToJavaChunk(), fixtureChunk(t, layers, entities, y))
 	if err != nil {
 		t.Fatal(err)
 	}

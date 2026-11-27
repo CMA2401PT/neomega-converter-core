@@ -2,6 +2,7 @@
 package furnace
 
 import (
+	"neomega-converter-core/conversiondata"
 	"neomega-converter-core/je2be/blockentities"
 )
 
@@ -11,8 +12,8 @@ const (
 	SmokerID = "minecraft:smoker"
 )
 
-func Convert(input blockentities.Input) (blockentities.Result, error) {
-	entity, err := blockentities.Common(input)
+func Convert(resources *conversiondata.JavaToBedrockItems, input blockentities.Input) (blockentities.Result, error) {
+	entity, err := blockentities.Common(resources, input)
 	if err != nil {
 		return blockentities.Result{}, err
 	}

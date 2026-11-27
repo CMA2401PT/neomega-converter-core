@@ -4,6 +4,7 @@ package furnace
 import (
 	"neomega-converter-core/be2je/blockentities"
 	"neomega-converter-core/be2je/blockentities/container"
+	"neomega-converter-core/conversiondata"
 )
 
 // Bedrock 的三种熔炉共用同一套计时字段，Java 方块实体 id 随方块变化。
@@ -13,7 +14,7 @@ const (
 	SmokerID = "Smoker"
 )
 
-func Convert(input blockentities.Input) (blockentities.Result, error) {
+func Convert(resources *conversiondata.BedrockToJavaItems, input blockentities.Input) (blockentities.Result, error) {
 	javaID := "minecraft:furnace"
 	switch input.Base.ShortName() {
 	case "blast_furnace":
@@ -21,7 +22,7 @@ func Convert(input blockentities.Input) (blockentities.Result, error) {
 	case "smoker":
 		javaID = "minecraft:smoker"
 	}
-	entity, err := container.Common(input, javaID)
+	entity, err := container.Common(resources, input, javaID)
 	if err != nil {
 		return blockentities.Result{}, err
 	}

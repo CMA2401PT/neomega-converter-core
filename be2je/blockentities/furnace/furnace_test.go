@@ -1,6 +1,7 @@
 package furnace
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"testing"
 
 	"neomega-blocks/ir"
@@ -17,7 +18,7 @@ func TestConvert(t *testing.T) {
 		{"minecraft:blast_furnace []", "minecraft:blast_furnace"},
 		{"minecraft:smoker []", "minecraft:smoker"},
 	} {
-		got, err := Convert(blockentities.Input{
+		got, err := Convert(testresources.BedrockToJavaItems(), blockentities.Input{
 			Base: ir.IRBlock(test.base),
 			Source: nbt.Compound{
 				"BurnTime":     int16(120),

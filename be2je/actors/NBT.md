@@ -22,7 +22,7 @@ Bedrock 的实体存在 `digp`（每柱 id 列表）和 `actorprefix<id>`（实�
 ## 转换
 
 - `identifier` 经一张小的改名表（僵尸猪灵、卫道士、村民变种等）得到 Java id；
-  其余同名，且必须在 `third_party` 的已知实体集合里。
+  其余同名，且必须在 应用实体表的已知名称集合里。
 - 通用字段写 `Pos`/`Motion`（Double）、`Rotation`（Float）、`UUID`（IntArray）、
   `CustomName`（JSON 文本组件）、`Tags`、`Fire`、`Air`、`fall_distance`、
   `PersistenceRequired`、`Age`（幼年 -24000）、`Health`、`equipment`。

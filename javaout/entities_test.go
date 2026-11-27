@@ -1,6 +1,7 @@
 package javaout
 
 import (
+	"neomega-converter-core/internal/testresources"
 	"reflect"
 	"testing"
 
@@ -17,7 +18,7 @@ func TestEntitiesRoundTrip(t *testing.T) {
 	if Entities(source) != nil {
 		t.Fatal("empty entities produced a record")
 	}
-	frame, ok, err := be2je.ConvertBlockEntity("ItemFrame", blockentities.Input{
+	frame, ok, err := be2je.ConvertBlockEntity(testresources.BedrockToJavaBlockEntities(), "ItemFrame", blockentities.Input{
 		Base:        "minecraft:air []",
 		SourceState: `minecraft:frame ["facing_direction"=3]`,
 		WorldPos:    celler.BlockPos{X: 32, Y: 1, Z: -48},

@@ -1,7 +1,7 @@
 # Java → Bedrock 的 NBT 转换总览
 
 `je2be/` 是反方向：源是 Java NBT，目标是 Bedrock。方块状态经 `neomega-blocks` 的
-`ConvertFromJava` 转成 NEMC/Bedrock 状态，物品、方块实体、实体和 `level.dat` 由
+`BlockConverter.Convert` 按 Java → Bedrock 方向转成 NEMC/Bedrock 状态，物品、方块实体、实体和 `level.dat` 由
 本目录的规则处理。
 
 ## 两个方向不共用类型
@@ -10,7 +10,7 @@
 - `je2be/blockentities.Input` 的 Base 是 Bedrock 状态、Source 是 Java NBT。
 
 两种状态都是 `ir.IRBlock`，但属于不同 hash 空间。不要把一边的输出直接塞进另一边的
-写入器；必须经过 `ConvertFromJava`（或 `ConvertFromBedrock`）。
+写入器；应先使用源侧到写入侧的方向转换器。
 
 ## 逐项文档
 
