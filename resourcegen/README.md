@@ -13,6 +13,10 @@
 
 [示例版本锁](../examples/mappings.lock.json)列出上游仓库、提交和输入文件的 SHA-256。每个主题只取自己使用的文件。物品、实体和旗帜目录下的 `<Java版本>-<Bedrock版本>.json` 是项目手工维护的生成输入，来自原有转换规则。更换这三类表的版本时，需要核对规则，并在对应主题目录为新的版本组合提供补充文件。药水、附魔、船材质按数组下标编码，调整顺序会改变编号。
 
+## 随存档应用分发
+
+同时需要方块表和非方块映射的程序可以在构建时调用 [world_tables.py](world_tables.py) 的 `generate`。调用方传入自己的版本、所需能力和输出目录。例如，绘图程序用 `bedrock-to-java-blocks` 读取方块，用 `structure` 导入结构；整图转换程序按方向选择 `bedrock-to-java-chunk` 或 `java-to-bedrock-chunk`。相同的输入只生成一次。输出目录中的转换表可直接交给 `conversiondata.NewLoader`，返回的方块目录可继续用于同版本的模型烘焙。
+
 ## 生成并使用
 
 在本模块目录执行以下命令可生成示例的群系表，并查询 Bedrock 编号 1 对应的 Java 群系。需要 Go、Python 3.9 或以上版本以及 curl。生成物品或整套方块资源还需要 uv 和同级的 neomega-blocks 仓库。

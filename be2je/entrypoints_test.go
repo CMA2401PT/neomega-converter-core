@@ -62,6 +62,12 @@ func TestConvertSection(t *testing.T) {
 	base.Blocks.Set(local, cellerbedrock.Block{State: ir.IRBlock(`minecraft:bed ["direction"=2]`).Tidy()})
 	water.Blocks.Set(local, cellerbedrock.Block{State: ir.IRBlock(`minecraft:water ["liquid_depth"=0]`).Tidy()})
 	section := &cellerbedrock.Section{Y: -2, Version: 9, Layers: []*cellerbedrock.Layer{base, water}}
+	// 绘图入口只拿方块转换表，也应得到普通区块入口在没有方块实体时的含水状态。
+	palette := ConvertSectionBlocks(testresources.BedrockToJavaBlocks(), section)
+	withoutEntities := ConvertSection(testresources.BedrockToJavaBlockEntities(), pos, 1, section, nil)
+	if got, want := palette.Get(local), withoutEntities.Sections[section.Y].Blocks.Get(local); got != want {
+		t.Fatalf("绘图和整层转换的含水状态不同：%s / %s", got, want)
+	}
 	entities := []nbt.Compound{
 		{"id": "Bed", "color": int8(11), "x": int32(-31), "y": int32(-17), "z": int32(49)},
 		{"id": "Sign", "Text": "世界坐标", "x": int32(-30), "y": int32(-17), "z": int32(49)},

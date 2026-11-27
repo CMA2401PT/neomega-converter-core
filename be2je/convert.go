@@ -229,6 +229,35 @@ func convertActors(entities *entities.Table, itemResources *conversiondata.Bedro
 	}
 }
 
+// ConvertSectionBlocks 为只读取方块的程序转换一层调色板，包括叠加水层。
+func ConvertSectionBlocks(resources *conversiondata.BedrockToJavaBlocks, section *cellerbedrock.Section) *layer_storage.Palette[ir.IRBlock] {
+	cache := make(map[cellerbedrock.Block]blockResult)
+	blocks := convertBaseLayer(resources, section, cache)
+	if len(section.Layers) > 1 {
+		applyWater(section, blocks, nil, cache)
+	}
+	return blocks
+}
+
+// 基础层和含水处理共用对 Bedrock 源状态的识别结果。
+func convertBaseLayer(resources *conversiondata.BedrockToJavaBlocks, section *cellerbedrock.Section, cache map[cellerbedrock.Block]blockResult) *layer_storage.Palette[ir.IRBlock] {
+	if len(section.Layers) == 0 {
+		return layer_storage.MakePaletteStorage(air)
+	}
+	convert := func(source cellerbedrock.Block) ir.IRBlock {
+		if cached, exists := cache[source]; exists {
+			return cached.state
+		}
+		state, aligned, ok := blockstate.ToJavaWithSource(resources, source.State)
+		if !ok {
+			state = air
+		}
+		cache[source] = blockResult{state: state, source: aligned, ok: ok}
+		return state
+	}
+	return layer_storage.ConvertPalette(section.Layers[0].Blocks, convert)
+}
+
 func convertSections(resources *conversiondata.BedrockToJavaBlockEntities,
 	pos celler.ChunkPos,
 	dimension int32,
@@ -243,26 +272,14 @@ func convertSections(resources *conversiondata.BedrockToJavaBlockEntities,
 		Sections:  make(map[int32]*converter.JavaSection),
 	}
 	cache := make(map[cellerbedrock.Block]blockResult)
-	convert := func(source cellerbedrock.Block) ir.IRBlock {
-		if cached, exists := cache[source]; exists {
-			return cached.state
-		}
-		state, aligned, ok := blockstate.ToJavaWithSource(resources.Items.Blocks, source.State)
-		if !ok {
-			state = air
-		}
-		cache[source] = blockResult{state: state, source: aligned, ok: ok}
-		return state
-	}
 	sources := make(map[int32]*cellerbedrock.Section)
 	unknowns := make(map[ir.IRBlock]int)
 	for _, section := range sections {
 		y := section.Y
 		sources[y] = section
-		blocks := layer_storage.MakePaletteStorage(air)
+		blocks := convertBaseLayer(resources.Items.Blocks, section, cache)
 		if len(section.Layers) > 0 {
 			layer := section.Layers[0].Blocks
-			blocks = layer_storage.ConvertPalette(layer, convert)
 			counts := make([]uint64, len(layer.GetUsedPalette()))
 			for index := range 4096 {
 				counts[layer.GetIndex(layer_storage.At(index>>8, index&15, index>>4&15))]++
