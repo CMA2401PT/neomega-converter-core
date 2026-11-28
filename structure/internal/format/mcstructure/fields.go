@@ -16,7 +16,11 @@ type layerStreams struct {
 	layers  []*stream.Numbers
 }
 
-func (l *layerStreams) GetReciver(rawnbt.HighLevelValueType) (goencode.ValueReciver, error) {
+// GetReciver 接管外层列表，每层交给子接收器读取。
+func (l *layerStreams) GetReciver(t rawnbt.HighLevelValueType) (goencode.ValueReciver, error) {
+	if !t.IsList() {
+		return goencode.ValueReciver{}, fmt.Errorf("mcstructure: block_indices: expected list, got %s", t)
+	}
 	return goencode.ValueReciver{ListConstructor: l}, nil
 }
 func (l *layerStreams) HasFlag(rawnbt.Flag) bool { return false }
@@ -68,7 +72,7 @@ type nativeStructure struct {
 	Origin    [3]int32 `nbt:"structure_world_origin"`
 	Size      [3]int32 `nbt:"size"`
 	Structure struct {
-		Indices  *layerStreams  `nbt:"block_indices"`
+		Indices  layerStreams   `nbt:"block_indices"`
 		Entities []nbt.Compound `nbt:"entities"`
 		Palette  struct {
 			Default struct {

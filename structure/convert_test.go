@@ -164,6 +164,30 @@ func TestStreamFailureLeavesNoWorld(t *testing.T) {
 	}
 }
 
+// 两层字段可能以任意顺序出现，根和包装层各自给出的 Blocks 子字段应合并到同一个方块数组。
+func TestSpongeRootAndWrappedFields(t *testing.T) {
+	for _, input := range []string{
+		"{Version:3,Width:1,Blocks:{Data:[B;0]},Schematic:{Height:1,Length:1,Blocks:{Palette:{'minecraft:stone':0}}}}",
+		"{Schematic:{Height:1,Length:1,Blocks:{Palette:{'minecraft:stone':0}}},Blocks:{Data:[B;0]},Width:1,Version:3}",
+	} {
+		data, err := nbt.SNBTToNBT(input, nbt.OptSNBTToNBT{Encoding: nbt.EncodingBigEndian})
+		if err != nil {
+			t.Fatal(err)
+		}
+		file := filepath.Join(t.TempDir(), "wrapped.schem")
+		if err := os.WriteFile(file, data, 0644); err != nil {
+			t.Fatal(err)
+		}
+		result, err := ConvertFile(context.Background(), testresources.Structure(), file, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := readBlock(t, result.Directory, 0, 0, 0); got != "minecraft:stone []" {
+			t.Fatal(got)
+		}
+	}
+}
+
 func TestStreamSchemV3VarintCrossesBuffer(t *testing.T) {
 	data := make([]byte, 65535)
 	data = append(data, 0xac, 0x02)

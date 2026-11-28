@@ -14,15 +14,15 @@ type templateFile struct {
 	Size     [3]int32                    `nbt:"size"`
 	Palette  []javafields.PaletteEntry   `nbt:"palette"`
 	Palettes [][]javafields.PaletteEntry `nbt:"palettes"`
-	Blocks   *placementStream            `nbt:"blocks"`
+	Blocks   placementStream             `nbt:"blocks"`
 	Entities []templateEntity            `nbt:"entities"`
 }
 
 // Decode 按模板的 pos/state 放置方块，并把附带的 nbt 放在同一世界坐标。
 func Decode(src stream.Source, dst *java.Builder) error {
-	h := &templateFile{Blocks: &placementStream{dir: src.TempDir}}
+	h := &templateFile{Blocks: placementStream{dir: src.TempDir}}
 	defer h.Blocks.Close()
-	if err := src.Decode(stream.Bind(h), nbt.EncodingBigEndian); err != nil {
+	if err := src.Decode(h, nbt.EncodingBigEndian); err != nil {
 		return err
 	}
 	for _, size := range h.Size {

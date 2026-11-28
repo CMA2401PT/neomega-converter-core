@@ -17,11 +17,9 @@ import (
 // Convert 保留基岩双层状态和条目版本，直接写基岩存档，不经过 Java 映射。
 func Convert(src stream.Source, dest world.Destination, table *biomes.Table) error {
 	h := &nativeStructure{}
-	h.Structure.Indices = &layerStreams{dir: src.TempDir}
+	h.Structure.Indices.dir = src.TempDir
 	defer h.Structure.Indices.Close()
-	root := stream.Bind(h)
-	root["structure"] = stream.Bind(&h.Structure)
-	if err := src.Decode(root, nbt.EncodingLittleEndian); err != nil {
+	if err := src.Decode(h, nbt.EncodingLittleEndian); err != nil {
 		return err
 	}
 	if h.Format != 1 {

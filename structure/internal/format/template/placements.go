@@ -20,7 +20,11 @@ type placementStream struct {
 	count   int
 }
 
-func (p *placementStream) GetReciver(rawnbt.HighLevelValueType) (goencode.ValueReciver, error) {
+// GetReciver 接管 blocks 列表，每项交给库填入普通方块结构体。
+func (p *placementStream) GetReciver(t rawnbt.HighLevelValueType) (goencode.ValueReciver, error) {
+	if !t.IsList() {
+		return goencode.ValueReciver{}, fmt.Errorf("nbt: blocks: expected list, got %s", t)
+	}
 	return goencode.ValueReciver{ListConstructor: p}, nil
 }
 func (p *placementStream) HasFlag(rawnbt.Flag) bool { return false }

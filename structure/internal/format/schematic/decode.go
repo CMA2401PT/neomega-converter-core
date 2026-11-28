@@ -16,9 +16,9 @@ type schematicFile struct {
 	Height       uint16
 	Length       uint16
 	Materials    string
-	Blocks       *stream.Numbers
-	Data         *stream.Numbers
-	AddBlocks    *stream.Numbers
+	Blocks       stream.Numbers
+	Data         stream.Numbers
+	AddBlocks    stream.Numbers
 	TileEntities []nbt.Compound
 	Entities     []nbt.Compound
 }
@@ -28,14 +28,14 @@ type schematicFile struct {
 // 三个数组各自成游程，合并时每次只推进最短的那一段。
 func Decode(src stream.Source, dst *java.Builder, table blockconv.SchematicJava) error {
 	h := &schematicFile{
-		Blocks:    &stream.Numbers{Dir: src.TempDir},
-		Data:      &stream.Numbers{Dir: src.TempDir},
-		AddBlocks: &stream.Numbers{Dir: src.TempDir},
+		Blocks:    stream.Numbers{Dir: src.TempDir},
+		Data:      stream.Numbers{Dir: src.TempDir},
+		AddBlocks: stream.Numbers{Dir: src.TempDir},
 	}
 	defer h.Blocks.Close()
 	defer h.Data.Close()
 	defer h.AddBlocks.Close()
-	if err := src.Decode(stream.Bind(h), nbt.EncodingBigEndian); err != nil {
+	if err := src.Decode(h, nbt.EncodingBigEndian); err != nil {
 		return err
 	}
 	size := [3]int32{int32(h.Width), int32(h.Height), int32(h.Length)}

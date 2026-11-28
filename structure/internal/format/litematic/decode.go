@@ -25,7 +25,7 @@ type region struct {
 	Position          vector
 	Size              vector
 	BlockStatePalette []javafields.PaletteEntry
-	BlockStates       *stream.Numbers
+	BlockStates       stream.Numbers
 	TileEntities      []nbt.Compound
 	Entities          []nbt.Compound
 }
@@ -43,9 +43,9 @@ func (r *regionMap) OnResetCompound() error  { r.regions = make(map[string]*regi
 func (r *regionMap) OnNextElement() error    { return nil }
 func (r *regionMap) OnCompoundFinish() error { return nil }
 func (r *regionMap) GetTagPointer(name string, _ rawnbt.HighLevelValueType) (any, error) {
-	region := &region{BlockStates: &stream.Numbers{Dir: r.dir}}
+	region := &region{BlockStates: stream.Numbers{Dir: r.dir}}
 	r.regions[name] = region
-	return stream.Bind(region), nil
+	return region, nil
 }
 
 // bounds 返回区域的最小角与尺寸；负尺寸把最小角挪到负方向那一端。
@@ -64,19 +64,19 @@ func (r *region) bounds() (minimum, size [3]int32) {
 // litematicFile 是 litematic 的根标签。一个文件可以有多个命名区域，按名字排序后依次铺开。
 type litematicFile struct {
 	Version int32
-	Regions *regionMap
+	Regions regionMap
 }
 
 // Decode 把 litematic 写成 Java 存档。后铺的区域覆盖先铺的：同范围的方块实体要清掉，
 // 空气也要真正写下去。
 func Decode(src stream.Source, dst *java.Builder) error {
-	h := &litematicFile{Regions: &regionMap{dir: src.TempDir}}
+	h := &litematicFile{Regions: regionMap{dir: src.TempDir}}
 	defer func() {
 		for _, region := range h.Regions.regions {
 			region.BlockStates.Close()
 		}
 	}()
-	if err := src.Decode(stream.Bind(h), nbt.EncodingBigEndian); err != nil {
+	if err := src.Decode(h, nbt.EncodingBigEndian); err != nil {
 		return err
 	}
 	if h.Version < 4 || h.Version > 7 {

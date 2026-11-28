@@ -3,10 +3,13 @@ package schem
 import (
 	"fmt"
 	"maps"
+	"reflect"
 
 	"neomega-converter-core/structure/internal/format/javafields"
 	"neomega-converter-core/structure/internal/stream"
 	"neomega-converter-core/structure/internal/world/java"
+	rawnbt "neomega-nbt"
+	goencode "neomega-nbt/encoder-go-object"
 	nbt "neomega-nbt/presets/v1"
 )
 
@@ -32,6 +35,29 @@ type schematicFile struct {
 	Blocks        blockFields
 }
 
+// spongeSection 把不同版本中同名的字段写到同一个目标。普通字段由 NBT 库按结构体标签查找。
+type spongeSection struct {
+	goencode.CompoundConstructor
+	sections map[string]spongeSection
+}
+
+func (s spongeSection) GetReciver(tag rawnbt.HighLevelValueType) (goencode.ValueReciver, error) {
+	if !tag.IsCompound() {
+		return goencode.ValueReciver{}, fmt.Errorf("schem: expected compound, got %s", tag)
+	}
+	return goencode.ValueReciver{CompoundConstructor: s}, nil
+}
+
+// 根与 Schematic 可能各自提供一部分字段，进入包装层时要保留已经读到的值。
+func (s spongeSection) OnResetCompound() error { return nil }
+
+func (s spongeSection) GetTagPointer(key string, tag rawnbt.HighLevelValueType) (any, error) {
+	if section, ok := s.sections[key]; ok {
+		return section, nil
+	}
+	return s.CompoundConstructor.GetTagPointer(key, tag)
+}
+
 // Decode 把 Sponge 的调色板和方块游程放进 Java 世界。v1/v2 把 BlockData 放在根上，v3 把它放进 Schematic，
 // 根上的 Blocks 只在 v3 存在，所以两种布局共用同一个接收器。
 func Decode(src stream.Source, dst *java.Builder) error {
@@ -39,9 +65,13 @@ func Decode(src stream.Source, dst *java.Builder) error {
 	h.Blocks.Data = &stream.Numbers{Dir: src.TempDir, Varints: true}
 	defer h.BlockData.Close()
 	defer h.Blocks.Data.Close()
-	root := stream.Bind(h)
-	root["Blocks"] = stream.Bind(&h.Blocks)
-	root["Schematic"] = maps.Clone(root)
+	opt := goencode.EncodeOption{TagName: "nbt"}
+	blocks := spongeSection{CompoundConstructor: goencode.NewPtrStructCompoundConstructor(reflect.ValueOf(&h.Blocks).Elem(), opt)}
+	body := spongeSection{
+		CompoundConstructor: goencode.NewPtrStructCompoundConstructor(reflect.ValueOf(h).Elem(), opt),
+		sections:            map[string]spongeSection{"Blocks": blocks},
+	}
+	root := spongeSection{CompoundConstructor: body.CompoundConstructor, sections: map[string]spongeSection{"Schematic": body, "Blocks": blocks}}
 	if err := src.Decode(root, nbt.EncodingBigEndian); err != nil {
 		return err
 	}
