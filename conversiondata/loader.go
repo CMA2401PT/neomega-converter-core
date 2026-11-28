@@ -18,8 +18,8 @@ type Loader struct {
 	files                           fs.FS
 	javaDefaultsCache               cached[*blockconv.CanonBlock[ir.IRBlock]]
 	bedrockDefaultsCache            cached[*blockconv.CanonBlock[ir.IRBlock]]
-	bedrockTargetCache              cached[*blockconv.HashToBlock[uint32, ir.IRBlock]]
-	javaTargetCache                 cached[*blockconv.HashToBlock[uint32, ir.IRBlock]]
+	bedrockTargetCache              cached[map[uint32]ir.IRBlock]
+	javaTargetCache                 cached[map[uint32]ir.IRBlock]
 	schemaCache                     cached[blockconv.Schema]
 	schematicCache                  cached[blockconv.SchematicJava]
 	itemsCache                      cached[*items.Table]
@@ -77,11 +77,11 @@ func (l *Loader) bedrockDefaults() (*blockconv.CanonBlock[ir.IRBlock], error) {
 	return readTable(l.files, "bedrock_default_properties.json", &l.bedrockDefaultsCache, blockconv.NewCanonBlock[ir.IRBlock])
 }
 
-func (l *Loader) bedrockTarget() (*blockconv.HashToBlock[uint32, ir.IRBlock], error) {
+func (l *Loader) bedrockTarget() (map[uint32]ir.IRBlock, error) {
 	return readTable(l.files, "bedrock_hash_to_block.bin", &l.bedrockTargetCache, blockconv.NewHashToBlock[uint32, ir.IRBlock])
 }
 
-func (l *Loader) javaTarget() (*blockconv.HashToBlock[uint32, ir.IRBlock], error) {
+func (l *Loader) javaTarget() (map[uint32]ir.IRBlock, error) {
 	return readTable(l.files, "java_hash_to_block.bin", &l.javaTargetCache, blockconv.NewHashToBlock[uint32, ir.IRBlock])
 }
 
