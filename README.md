@@ -1,7 +1,7 @@
 # neomega-converter-core
 
 本模块在 Bedrock 与 Java 存档之间互相转换，也把结构文件写成可以直接打开的原生世界。
-`bedrock-to-java`、`java-to-bedrock` 和 `structure-to-world` 命令行由 [neomega-converter](../apps/neomega-converter/README.md) 组合。
+`bedrock-to-java`、`java-to-bedrock` 和 `structure-to-world` 命令行由 [neomega-converter](app/README.md) 组合。
 一根区块柱子的水平范围是 16×16，内部按高度分成 16×16×16 的 section。
 本模块依赖方块、NBT 与存档基础库，不依赖渲染器或 fixer；邻接属性修复由应用层组合。
 
@@ -419,7 +419,7 @@ go run .
 `ConvertOptions.NewWorld` 默认为 false，保留已有区块的清理语义；明确新建世界时设为 true 可省去旧记录扫描。命令行只写新目标，因此会启用该选项。
 
 总览见 [je2be/NBT.md](je2be/NBT.md)，记录格式见 [bedrockout/NBT.md](bedrockout/NBT.md)，命令行见
-[apps/neomega-converter](../apps/neomega-converter/README.md)。
+[apps/neomega-converter](app/README.md)。
 
 ### 展示框的预览物品目录
 
