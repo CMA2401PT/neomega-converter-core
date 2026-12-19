@@ -15,26 +15,29 @@
 中间那根柱子叫中间结果，只有两种：`JavaChunk` 装 Java 方块状态，`BedrockChunk` 装 Bedrock 方块状态。
 两者定义在根包，方块状态属于不同的 hash 空间，不能互相直接写回。
 
-```text
-Bedrock 存档 ───── be2je ───────┐
-Java 结构文件 ──── structure ───┴─▶ JavaChunk ───── javaout ────▶ Java 存档
+| 来源 | 中间处理 | 中间结果 | 写出包 | 输出 |
+|---|---|---|---|---|
+| Bedrock 存档 | `be2je` | `JavaChunk` | `javaout` | Java 存档 |
+| Java 结构文件 | `structure` | `JavaChunk` | `javaout` | Java 存档 |
+| Java 存档 | `je2be` | `BedrockChunk` | `bedrockout` | Bedrock 存档 |
+| `.mcstructure` | `structure` | `BedrockChunk` | `bedrockout` | Bedrock 存档 |
+| `.mcworld` | `structure` | 原样解压 | — | Bedrock 存档 |
 
-Java 存档 ──────── je2be ───────┐
-mcstructure ────── structure ───┴─▶ BedrockChunk ── bedrockout ─▶ Bedrock 存档
+上表中的 Java 结构文件指 `.schem`、`.schematic`、`.litematic` 和原版 `.nbt`。
+每个包的职责与入口如下：
 
-mcworld ────────── structure ─────────── 原样解压 ──────────────▶ Bedrock 存档
-```
-
-图里的 Java 结构文件指 `.schem`、`.schematic`、`.litematic` 和原版 `.nbt`。
-每个包只负责图中的一段：
-
-| 包 | 负责 | 不碰 |
-|---|---|---|
-| `be2je`、`je2be` | 跨版本翻译方块、方块实体、物品、实体和群系，输入输出都是内存中的柱子 | 文件、并发 |
-| `javaout`、`bedrockout` | 把中间结果写成原生记录，定义区块字段、高度、记录版本和 `level.dat` 的新世界内容 | 数据从哪来 |
-| `be2je/export`、`je2be/export` | 整图转换：扫描源存档、并行翻译和编码、按序写出、汇总报告，并翻译 `level.dat` | 单格规则、记录格式 |
-| `structure` | 流式读取结构文件，按片区重排后构造同版本的中间结果 | 跨版本翻译 |
-| `be2je/adapt` | 按坐标读取 Bedrock 柱子，翻译成 `JavaChunk` 并缓存，供浏览器和修复使用 | 写出 |
+| 包 | 核心入口 | 负责 | 不碰 |
+|---|---|---|---|
+| 根包 `converter` | `BedrockChunk`、`JavaChunk`、`Diagnostic`、`DiagnosticSummary` | 两种版本的中间结果 IR 与诊断汇总 | 文件、转换规则 |
+| `conversiondata` | `NewLoader`、各方向资源组 | 按主题懒加载只读映射表与方块转换器 | 区块转换、文件写出 |
+| `worldinput` | `Open`、`Source`、`JavaReader`、`BedrockReads` | 统一识别目录、PackFS 与结构文件，管理读取句柄生命周期 | 渲染、邻接修复 |
+| `be2je`、`je2be` | `ConvertState`、`ConvertChunk`、`ConvertChunkWithActors` | 跨版本翻译方块、方块实体、物品、实体和群系 | 文件、并发 |
+| `be2je/adapt` | `NewConverted`、`NewCachedSource` | 按坐标读取 Bedrock 柱子并缓存 `JavaChunk` | 写出 |
+| `javaout`、`bedrockout` | `Encode` / `EncodeChunk`、`NewLevelData` | 把中间结果写成原生记录、定义区块字段与新世界 `level.dat` | 数据来源 |
+| `be2je/export`、`je2be/export` | `ConvertWorld`、`ConvertLevel` | 整图转换调度、并行编码、按序写出与报告汇总 | 单格规则、记录格式 |
+| `structure` | `ConvertFile`、`Options` | 流式读取结构文件，按片区重排构造同版本中间结果 | 跨版本翻译 |
+| `resourcegen` | `generate.py`、`world_tables.py` | 按版本锁生成物品、群系、旗帜图案与实体映射表 | 运行时读写 |
+| `app/`（独立子模块） | `bedrock-to-java`、`java-to-bedrock`、`structure-to-world` | 组合 `neomega-converter-core` 与 `neomega-r3-world/fixer` 提供 CLI 与修复缓存 | 根模块不反向依赖 |
 
 `internal/pipeline` 是整图转换和结构转换共用的有界并行调度：一个协程读源，多个任务计算，一个协程按源顺序写出。
 
@@ -419,7 +422,7 @@ go run .
 `ConvertOptions.NewWorld` 默认为 false，保留已有区块的清理语义；明确新建世界时设为 true 可省去旧记录扫描。命令行只写新目标，因此会启用该选项。
 
 总览见 [je2be/NBT.md](je2be/NBT.md)，记录格式见 [bedrockout/NBT.md](bedrockout/NBT.md)，命令行见
-[apps/neomega-converter](app/README.md)。
+[neomega-converter](app/README.md)。
 
 ### 展示框的预览物品目录
 

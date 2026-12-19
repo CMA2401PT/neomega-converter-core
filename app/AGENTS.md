@@ -1,6 +1,6 @@
 # neomega-converter 开发说明
 
-本模块在应用层组合 Bedrock 转换与 Java 邻接修复。converter-core 产出转换结果，R2 的邻接修复库提供属性规则，本模块负责将调色板、缓存、存档写回和 CLI 接起来。调用入口与行为约定见 [README.md](README.md)。
+本模块在应用层组合 Bedrock 转换与 Java 邻接修复。converter-core 产出转换结果，`neomega-r3-world/fixer` 提供属性规则，本模块负责将调色板、缓存、存档写回和 CLI 接起来。调用入口与行为约定见 [README.md](README.md)。
 
 工作区命令和依赖声明遵循 [根 AGENTS.md](../../AGENTS.md)。模块名为 `neomega-converter`，独立位于 `app/go.mod` 子模块。引用根目录库时，本地 `replace` 使用 `../../`。
 
@@ -51,4 +51,4 @@ LevelDB 打开可能写辅助文件，因此文档、测试及手工验证都使
 (cd app && GOWORK=off go test -race ./...)
 ```
 
-应用测试覆盖原始邻居、取消、缓存复用、修复写回及 CLI。修改 fixer 规则时按 fix-utils 的说明另做对应验收。维护 [转换指南](CONVERSION-GUIDE.md) 时同步核对 README 的能力约定，避免支持范围出现两种解释。
+应用测试覆盖原始邻居、取消、缓存复用、修复写回及 CLI。修改 fixer 规则时按 `neomega-r3-world/fixer` 的说明另做对应验收。维护 [转换指南](CONVERSION-GUIDE.md) 时同步核对 README 的能力约定，避免支持范围出现两种解释。

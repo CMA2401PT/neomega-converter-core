@@ -1,3 +1,5 @@
+// Package adapt 按坐标读取 Bedrock 柱子、转换并按字节预算缓存只读的 JavaChunk。
+// NewConverted 接入 Bedrock 读取回调，NewCachedSource 提供通用的单飞合并与 LRU 缓存能力。
 package adapt
 
 import (

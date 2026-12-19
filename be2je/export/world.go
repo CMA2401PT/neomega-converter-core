@@ -1,3 +1,5 @@
+// Package export 负责整图 Bedrock 到 Java 存档的转换调度与 level.dat 翻译。
+// ConvertWorld 串行读取源区块、并行执行 be2je 转换与 javaout 编码，并按源顺序写出与汇总报告。
 package export
 
 import (

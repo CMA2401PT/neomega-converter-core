@@ -1,3 +1,6 @@
+// Package be2je 把 Bedrock 区块与状态转换为 Java 中间结果 converter.JavaChunk。
+// 入口包括 ConvertState、ConvertSection、ConvertChunk、ConvertChunkWithActors 和 ConvertChunkWithOptions；
+// 方块实体、物品与普通实体规则分别位于 blockentities、items 和 actors 子包。
 package be2je
 
 import (
@@ -142,13 +145,13 @@ func ConvertChunkWithActors(resources *conversiondata.BedrockToJavaChunk, src *c
 	return ConvertChunkWithOptions(resources, src, extra, ConvertOptions{})
 }
 
-// ConvertOptions holds opt-in preview adaptations. The zero value preserves
-// the export preset; frame item resolution does not affect container contents.
+// ConvertOptions 控制按需启用的预览适配。零值保持默认导出行为；
+// FrameItemResolver 只影响展示框物品解析，不影响容器内容。
 type ConvertOptions struct {
 	FrameItemResolver items.IDResolver
 }
 
-// ConvertChunkWithOptions converts a chunk using explicit caller adaptations.
+// ConvertChunkWithOptions 使用显式传入的调用方适配选项转换区块。
 func ConvertChunkWithOptions(resources *conversiondata.BedrockToJavaChunk, src *cellerbedrock.Chunk, extra []nbt.Compound, options ConvertOptions) (*converter.JavaChunk, error) {
 	// 解码完整成功后才进入转换，任一 section 损坏仍使整根柱子失败。
 	var sections []*cellerbedrock.Section

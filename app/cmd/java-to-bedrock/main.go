@@ -1,3 +1,4 @@
+// java-to-bedrock 将 Java 存档转换为 Bedrock 存档。
 package main
 
 import (

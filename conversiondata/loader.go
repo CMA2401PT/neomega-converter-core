@@ -1,3 +1,5 @@
+// Package conversiondata 按需加载并缓存转换所需的只读映射表与方块转换器。
+// 调用方通过 NewLoader(files) 创建加载器，再按场景获取对应的资源组。
 package conversiondata
 
 import (

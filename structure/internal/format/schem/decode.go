@@ -41,11 +41,11 @@ type spongeSection struct {
 	sections map[string]spongeSection
 }
 
-func (s spongeSection) GetReciver(tag rawnbt.HighLevelValueType) (goencode.ValueReciver, error) {
+func (s spongeSection) GetReceiver(tag rawnbt.HighLevelValueType) (goencode.ValueReceiver, error) {
 	if !tag.IsCompound() {
-		return goencode.ValueReciver{}, fmt.Errorf("schem: expected compound, got %s", tag)
+		return goencode.ValueReceiver{}, fmt.Errorf("schem: expected compound, got %s", tag)
 	}
-	return goencode.ValueReciver{CompoundConstructor: s}, nil
+	return goencode.ValueReceiver{CompoundConstructor: s}, nil
 }
 
 // 根与 Schematic 可能各自提供一部分字段，进入包装层时要保留已经读到的值。

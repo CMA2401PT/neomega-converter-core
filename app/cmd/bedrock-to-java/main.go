@@ -1,3 +1,4 @@
+// bedrock-to-java 将 Bedrock 存档转换为 Java 存档，并可选执行邻接属性修复（-fix / -fix-only）。
 package main
 
 import (

@@ -8,7 +8,7 @@
 
 三个命令共用一份发布资源。两个整图命令分别加载对应方向的方块、物品、实体和群系映射。只有启用邻接修复时才打开实心面表。结构文件入口只加载旧原理图调色板和群系表。
 
-在应用目录修改 [resources/versions.json](resources/versions.json)，然后运行以下命令。生成需要 Python 3.9 或以上、uv、Go 和 curl，以及工作区中的 neomega-blocks、neomega-converter-core 和 neomega-r2。首次生成会下载选定版本的客户端和上游数据。
+在应用目录修改 [resources/versions.json](resources/versions.json)，然后运行以下命令。生成需要 Python 3.9 或以上、uv、Go 和 curl，以及工作区中的 `neomega-blocks`、`neomega-converter-core` 和 `neomega-r3/r3-world`。首次生成会下载选定版本的客户端和上游数据。
 
 ```sh
 go generate ./resources
@@ -172,7 +172,7 @@ LRU 会在预算不足时淘汰最久没有被访问的条目。
 
 ### 组装与使用
 
-以下代码中 `adapt` 是 `neomega-converter-core/be2je/adapt`，`fixedadapt` 是 `neomega-converter/adapt`，`fixer` 是 `neomega-view-utils/fixer/java-postprocess`。
+以下代码中 `adapt` 是 `neomega-converter-core/be2je/adapt`，`fixedadapt` 是 `neomega-converter/adapt`，`fixer` 是 `neomega-r3-world/fixer/java-postprocess`。
 
 先提供一个已打开的 `*cellerbedrock.World`，并选定 Bedrock 维度编号 `dimension`。
 下面是省略应用层错误处理的组装伪代码。

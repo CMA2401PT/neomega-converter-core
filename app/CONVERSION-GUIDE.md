@@ -3,42 +3,24 @@
 这份文档给需要调用转换器的人看，也给下一次接手开发的人看。
 内容分三部分：已实现什么、每个模块怎么调用、还没做什么以及为什么。
 
----
-
 ## 一、整体结构
 
 转换分两个独立阶段，可以单独调用，也可以组合：
 
-```
-Bedrock 区块
-    │
-    ▼  be2je.ConvertChunk（阶段 1）
-JavaChunk（已转换，可缓存）
-    │
-    ▼  converter.FixChunk（阶段 2，可选）
-JavaChunk（已修复）
-    │
-    ▼  消费方自行适配
-viewer、Java 存档写出……
-```
+1. Bedrock 区块经 `be2je.ConvertChunk`（阶段 1）产出可缓存的 `JavaChunk`。
+2. `JavaChunk` 可选地经 `converter.FixChunk`（阶段 2）产出已修复邻接属性的 `JavaChunk`。
+3. 消费方自行适配结果，例如 viewer 渲染或 `javaout` 写出 Java 存档。
 
-转换逻辑来自 `neomega-converter-core`，修复规则来自 `neomega-view-utils/fixer/java-postprocess`，本模块负责组合。
+转换逻辑来自 `neomega-converter-core`，修复规则来自 `neomega-r3-world/fixer/java-postprocess`，本模块负责组合。
 写成存档时由 `javaout` 编码 Java 柱子，各格式之间的完整关系见 [converter-core 的整体结构](../README.md#整体结构)。
 
 反方向是独立链路，不经过 fixer：
 
-```
-Java 区块
-    │
-    ▼  je2be.ConvertChunk / ConvertChunkWithActors
-BedrockChunk
-    │
-    ▼  bedrockout.EncodeChunk；整图用 je2be/export.ConvertWorld、ConvertLevel
-Bedrock 存档
-```
+1. Java 区块经 `je2be.ConvertChunk` 或 `je2be.ConvertChunkWithActors` 产出 `BedrockChunk`。
+2. `BedrockChunk` 经 `bedrockout.EncodeChunk` 编码；整图转换使用 `je2be/export.ConvertWorld` 与 `ConvertLevel` 写出 Bedrock 存档。
 
 命令行入口是 `cmd/java-to-bedrock`；两个方向的字段差异和文档入口见
-[je2be/NBT.md](../../neomega-converter-core/je2be/NBT.md)。
+[je2be/NBT.md](../je2be/NBT.md)。
 
 阶段 1 只依赖当前区块，结果可以缓存，供多个邻居修复共享。
 阶段 2 需要中心区块和周围 8 个区块的阶段 1 结果。
@@ -48,8 +30,6 @@ Bedrock 存档
 
 **fixer 是可选的**。如果只需要方块内容正确（床颜色、含水、物品），不在意栅栏连接或楼梯拐角，
 可以跳过阶段 2，直接消费阶段 1 的结果。
-
----
 
 ## 二、各模块的调用方式和适用范围
 
@@ -73,14 +53,12 @@ if !ok {
 
 局限：不处理含水、不读实体 NBT、不修复邻接状态。
 
----
-
 ### 2.2 阶段 1：整根区块转换
 
 适用：给定一个 `*cellerbedrock.Chunk`，得到完整的 Java 方块调色板 + 方块实体。
 
 ```go
-converted, err := be2je.ConvertChunk(src)
+converted, err := be2je.ConvertChunk(chunkResources, src)
 // converted.Sections[y].Blocks  → Palette[ir.IRBlock]
 // converted.BlockEntities        → []cellerjava.BlockEntity（绝对坐标 + NBT）
 // converted.Diagnostics          → 未知方块、NBT 错误等
@@ -93,8 +71,6 @@ converted, err := be2je.ConvertChunk(src)
 
 不包含：邻接状态（栅栏连接、楼梯拐角等）；digp 实体要用 `ConvertChunkWithActors`
 传入，整图导出已经这么做。
-
----
 
 ### 2.3 方块实体规则（单格）
 
@@ -114,15 +90,13 @@ result, err := bed.Convert(blockentities.Input{
 `err!=nil` 表示规则执行失败，调用方保留 Base 状态。
 各规则的报错条件和降级见 [转换核心的能力一览](../README.md#能力一览)。
 
----
-
 ### 2.4 物品转换（单个物品）
 
 适用：把 Bedrock 物品 compound 转成 Java 物品 compound，供箱子等方块实体规则调用，
 也可以单独调用。
 
 ```go
-javaItem := items.ConvertItem(bedrockItemCompound)
+javaItem := items.ConvertItem(itemResources, bedrockItemCompound)
 // nil 表示无法完整转换，调用方跳过该条目
 ```
 
@@ -132,8 +106,6 @@ javaItem := items.ConvertItem(bedrockItemCompound)
 
 仍缺：`trim`、属性修饰、`CanPlaceOn`/`CanDestroy`、烟花与地图内容、自定义药水效果；
 物品表查不到的名字整条跳过。
-
----
 
 ### 2.5 阶段 2：fixer（单区块，需要邻居）
 
@@ -168,8 +140,6 @@ fixed := fixpalette.FixSection(f, section, [6]*layer_storage.Palette[ir.IRBlock]
 9. campfireSignal：营火 signal_fire
 10. noteBlockInstrument：音符盒乐器
 
----
-
 ### 2.6 伪代码：几种典型用途
 
 **只转单个方块（不需要 NBT 和邻居）**：
@@ -197,8 +167,6 @@ section = fixed.Sections[0]
 report = coreexport.ConvertWorld(bedrockWorld, javaWorld, options)   // 不跑 fixer，PostProcessing 由 javaout 登记
 fixReport = export.FixWorld(javaWorld, fixer, fixOptions)        // 可选，读回 Java 存档修复后写回
 ```
-
----
 
 ## 三、实现范围与仍缺的部分
 
@@ -285,13 +253,9 @@ Bedrock 输出按字节限制数据库批次，地形与实体一起提交。
 - 未完成柱子默认跳过，`-all-chunks` 才会转换。
 - 写出格式没有在游戏里加载验证，待确认的字段见 README。
 
----
-
 ## 四、旗帜图案
 
 **现状**：已实现。底色进方块名，`Patterns` 转成方块实体的 `{pattern, color}`；
 未知图案代码跳过，上游表缺的 globe/piglin/flow/guster 由规则补齐。
-
----
 
 *这份文档随实现推进更新；每完成一项，把对应的「现状」行改为已实现。*

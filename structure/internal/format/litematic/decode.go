@@ -36,8 +36,8 @@ type regionMap struct {
 	regions map[string]*region
 }
 
-func (r *regionMap) GetReciver(rawnbt.HighLevelValueType) (goencode.ValueReciver, error) {
-	return goencode.ValueReciver{CompoundConstructor: r}, nil
+func (r *regionMap) GetReceiver(rawnbt.HighLevelValueType) (goencode.ValueReceiver, error) {
+	return goencode.ValueReceiver{CompoundConstructor: r}, nil
 }
 func (r *regionMap) OnResetCompound() error  { r.regions = make(map[string]*region); return nil }
 func (r *regionMap) OnNextElement() error    { return nil }

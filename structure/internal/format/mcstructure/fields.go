@@ -16,12 +16,12 @@ type layerStreams struct {
 	layers  []*stream.Numbers
 }
 
-// GetReciver 接管外层列表，每层交给子接收器读取。
-func (l *layerStreams) GetReciver(t rawnbt.HighLevelValueType) (goencode.ValueReciver, error) {
+// GetReceiver 接管外层列表，每层交给子接收器读取。
+func (l *layerStreams) GetReceiver(t rawnbt.HighLevelValueType) (goencode.ValueReceiver, error) {
 	if !t.IsList() {
-		return goencode.ValueReciver{}, fmt.Errorf("mcstructure: block_indices: expected list, got %s", t)
+		return goencode.ValueReceiver{}, fmt.Errorf("mcstructure: block_indices: expected list, got %s", t)
 	}
-	return goencode.ValueReciver{ListConstructor: l}, nil
+	return goencode.ValueReceiver{ListConstructor: l}, nil
 }
 func (l *layerStreams) HasFlag(rawnbt.Flag) bool { return false }
 

@@ -10,7 +10,7 @@ Java 来源保存 Java 状态；基岩来源保存基岩状态。Java 输出为 
 
 每种格式在 `internal/format` 下有一个包，负责解释自己的字段、调色板和坐标顺序。例如，原版模板逐条提供坐标，而 Sponge 用连续索引表示方块。两者都把放置结果交给同一个 Java 世界写出器。多个 Java 格式共用的源调色板和实体字段由 `javafields` 解释。[输入格式](internal/format)
 
-大字段可能早于调色板出现，因此 `stream` 先把连续相同的数值合并为一条带长度的记录，也称游程。数值流、原版模板的方块列表和基岩的方块层列表都由字段实例的 `GetReciver` 接收。数值流分块读取 ByteArray，模板列表逐条写入压缩文件，基岩列表则把每一层交给独立的数值流。字段接收完成后即可释放该字段的压缩缓冲，等元数据齐全后再顺序回读。[流式读取](internal/stream)
+大字段可能早于调色板出现，因此 `stream` 先把连续相同的数值合并为一条带长度的记录，也称游程。数值流、原版模板的方块列表和基岩的方块层列表都由字段实例的 `GetReceiver` 接收。数值流分块读取 ByteArray，模板列表逐条写入压缩文件，基岩列表则把每一层交给独立的数值流。字段接收完成后即可释放该字段的压缩缓冲，等元数据齐全后再顺序回读。[流式读取](internal/stream)
 
 为了按区块写出，`world` 把这些记录按水平片区暂存。Java 沿 X 轴、基岩沿 Z 轴保留连续方块，到片区边界才切段。两个版本共用暂存文件、内存配额和有序调度，各自组装原生区块。mcworld 是已成形的世界压缩包，直接逐条解压即可。[片区和世界写出](internal/world)
 
@@ -60,14 +60,14 @@ mcworld 本身就是原生世界的 zip 包，转换只负责解压。支持 lev
 在工作区根目录执行：
 
 ```sh
-go run ./apps/neomega-converter/cmd/structure-to-world -input /path/to/build.schem
-go test ./neomega-converter-core/...
+go run ./app/cmd/structure-to-world -input /path/to/build.schem
+go test ./...
 ```
 
 性能测量先构建程序，把输入和输出都放在 SSD；输出必须选新目录，以免测到拒绝覆盖的路径：
 
 ```sh
-go build -o /tmp/structure-to-world ./apps/neomega-converter/cmd/structure-to-world
+go build -o /tmp/structure-to-world ./app/cmd/structure-to-world
 /usr/bin/time -l /tmp/structure-to-world -input /ssd/build.schem -output /ssd/build-world \
   -memory-mib 512 -workers 0
 ```

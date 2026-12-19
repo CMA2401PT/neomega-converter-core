@@ -4,13 +4,13 @@
 
 所有转换都是三段：读源并得到目标版本的中间结果，再写成原生记录。中间结果是根包的 `JavaChunk` 和 `BedrockChunk`，各包的分工和概念图见 [README 的整体结构](README.md#整体结构)。
 
-`be2je` 先转换基础调色板，再应用单格方块实体规则，最后合并第二层水；`je2be` 与之对称。`javaout` 和 `bedrockout` 是各版本唯一的写出点，`be2je/export`、`je2be/export` 只把读源、翻译和写出接成整图转换。`be2je/adapt` 缓存按坐标转换的 `JavaChunk`。`structure` 流式读取 schem、schematic、litematic、nbt 构造 `JavaChunk`；mcstructure 保留原生双层状态构造 `BedrockChunk`，mcworld 解压为原生目录。大数组通过字段实例的 `GetReciver` 逐段接收并压缩暂存，禁止先分配完整体积数组或全图区块集合。
+`be2je` 先转换基础调色板，再应用单格方块实体规则，最后合并第二层水；`je2be` 与之对称。`javaout` 和 `bedrockout` 是各版本唯一的写出点，`be2je/export`、`je2be/export` 只把读源、翻译和写出接成整图转换。`be2je/adapt` 缓存按坐标转换的 `JavaChunk`。`structure` 流式读取 schem、schematic、litematic、nbt 构造 `JavaChunk`；mcstructure 保留原生双层状态构造 `BedrockChunk`，mcworld 解压为原生目录。大数组通过字段实例的 `GetReceiver` 逐段接收并压缩暂存，禁止先分配完整体积数组或全图区块集合。
 
 `worldinput` 是浏览应用共用的来源准备层，负责路径、结构输出复用、维度和原生读取句柄。Java 的文件访问由单一协程完成，Bedrock 的所有原始读取必须经过关闭屏障。关闭先等读取退出，再释放 World 和 PackFS；渲染适配与 fixer 由应用组合。
 
 ## 边界与变更约束
 
-本模块依赖方块、NBT 与存档基础库，不依赖渲染器或 fixer。邻接修复由应用层组合。保留 `ConvertSection` 与 `ConvertChunk` 共用实现的结构，修改状态映射、实体规则、诊断或写出行为时，同时修订 README 中对应的兼容性说明。
+根模块 `go.mod`（`neomega-converter-core`）必须保持纯净，只依赖 `neomega-nbt`、`neomega-packfs`、`neomega-blocks` 和 `celler`，严禁引入 `neomega-r3-world`。只有独立子模块 `app/go.mod`（`neomega-converter`）可以引入 `neomega-r3-world/fixer` 进行邻接属性修复和 CLI 组合。保留 `ConvertSection` 与 `ConvertChunk` 共用实现的结构，修改状态映射、实体规则、诊断或写出行为时，同时修订 README 中对应的兼容性说明。
 
 缓存返回的数据为只读共享。修改缓存取消与淘汰逻辑时，应保持同坐标请求合并、调用者独立取消和过期任务不写回的语义。原始区块解码失败与可恢复诊断不能互相替代。
 
@@ -25,7 +25,7 @@
 | 同一格的第二层 | 含水 | `be2je.ConvertChunk` 的层组合 |
 | 同一格的源方块实体 | 床颜色、花盆、旗帜底色、箱子物品、告示牌文字 | `be2je/blockentities/<子包>`，并在 `be2je/convert.go` 的表里加一行 |
 | 物品 | 附魔、物品变体、嵌套容器 | `be2je/items`，由方块实体规则调用 |
-| 邻居的 Java 状态 | 栅栏、楼梯、snowy、树叶距离 | `neomega-view-utils/fixer/java-postprocess` |
+| 邻居的 Java 状态 | 栅栏、楼梯、snowy、树叶距离 | `neomega-r3-world/fixer/java-postprocess` |
 | 生物群系 | 数字 id 到 Java 名、Data3D/2D | `be2je.ConvertChunk` 的群系合并 |
 | 方块实体要变成 Java 实体 | 展示框 | `be2je/blockentities/<子包>`，在 `Result.Entity` 里返回 |
 | 普通实体 | 生物、盔甲架、掉落物 | `be2je/actors` |
@@ -58,7 +58,12 @@ Java → Bedrock 方向的入口与差异见 `je2be/NBT.md`。
 
 ## 验收
 
-从本模块目录运行 `go test ./...`。需要完整资源的测试在首次运行时生成共用数据；已有配套资源时，可用环境变量 `NEOMEGA_CONVERSION_TABLES` 指定目录。真实子区块输入保存在 `be2je/testdata`。
+从本模块目录运行根模块和 `app/` 子模块的完整测试与静态检查。需要完整资源的测试在首次运行时生成共用数据；已有配套资源时，可用环境变量 `NEOMEGA_CONVERSION_TABLES` 指定目录。真实子区块输入保存在 `be2je/testdata`。
+
+```sh
+GOWORK=off go test -count=1 -race ./... && GOWORK=off go vet ./...
+cd app && GOWORK=off go test -count=1 -race ./... && GOWORK=off go vet ./...
+```
 
 区块示例可单独验收：
 

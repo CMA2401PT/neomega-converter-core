@@ -26,15 +26,15 @@ type Numbers struct {
 // streamNumber 是数组元素的接收器：每个元素推进一个计数为 1 的游程。
 type streamNumber struct{ stream *Numbers }
 
-func (v *streamNumber) GetReciver(rawnbt.HighLevelValueType) (goencode.ValueReciver, error) {
-	return goencode.ValueReciver{TrivialValReciver: func(_ any, n int64) error { return v.stream.push(uint64(n), 1) }}, nil
+func (v *streamNumber) GetReceiver(rawnbt.HighLevelValueType) (goencode.ValueReceiver, error) {
+	return goencode.ValueReceiver{TrivialValReceiver: func(_ any, n int64) error { return v.stream.push(uint64(n), 1) }}, nil
 }
 
-func (s *Numbers) GetReciver(t rawnbt.HighLevelValueType) (goencode.ValueReciver, error) {
+func (s *Numbers) GetReceiver(t rawnbt.HighLevelValueType) (goencode.ValueReceiver, error) {
 	if t.IsList() {
-		return goencode.ValueReciver{ListConstructor: &numberList{Numbers: s}}, nil
+		return goencode.ValueReceiver{ListConstructor: &numberList{Numbers: s}}, nil
 	}
-	return goencode.ValueReciver{ArrayConstructor: s}, nil
+	return goencode.ValueReceiver{ArrayConstructor: s}, nil
 }
 
 func (s *Numbers) start() error {

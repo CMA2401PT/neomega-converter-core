@@ -1,6 +1,6 @@
-// Package java 把 Java 存档转换为 Bedrock。
+// Package je2be 把 Java 存档转换为 Bedrock。
 //
-// 和 bedrock 包命名一致：包名是输入版本，输出是另一个版本。
+// 和 be2je 包命名对称：包名描述输入与输出方向。
 // 方块状态经 Java2BedrockBlockCvt.Convert 转成 NEMC/Bedrock 状态；
 // 本包负责调色板、含水层、群系和 diagnostics。
 package je2be
@@ -81,9 +81,6 @@ var entityRules = map[string]entityRule{
 	end_gateway.ID:            plainRule(end_gateway.Convert),
 	decorated_pot.ID:          itemRule(decorated_pot.Convert),
 }
-
-// 目标 subchunk 版本；celler 的 Encode 支持 1、8、9。
-const sectionVersion byte = 9
 
 var (
 	airBlock   = cellerbedrock.Block{State: ir.IRBlock("minecraft:air []"), Version: bedrockout.BlockVersion}
